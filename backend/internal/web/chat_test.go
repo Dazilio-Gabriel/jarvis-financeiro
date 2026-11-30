@@ -189,10 +189,15 @@ func pedir(poServ *Servidor, pcMeto, pcRota, pcCorp, pcToke string) *httptest.Re
 
 func TestRotaProtegidaSemLoginDevolve401(t *testing.T) {
 	loServ, _ := servidorTeste(&assistenteFalso{})
-	for _, lcRota := range []string{"/api/chat", "/api/transacoes", "/api/estatisticas", "/api/auth/eu"} {
+	// rota nova fora da lista de prefixos protegidos do Rotas() da 404 mesmo logado: toda rota entra aqui
+	for _, lcRota := range []string{"/api/chat", "/api/transacoes", "/api/estatisticas", "/api/auth/eu",
+		"/api/parcelas", "PUT /api/parcelas/1/categoria", "DELETE /api/parcelas/1/repetidas"} {
 		lcMeto := http.MethodGet
 		if lcRota == "/api/chat" {
 			lcMeto = http.MethodPost
+		}
+		if lcAnte, lcDepo, llTem := strings.Cut(lcRota, " "); llTem {
+			lcMeto, lcRota = lcAnte, lcDepo
 		}
 		if loRec := pedir(loServ, lcMeto, lcRota, `{}`, ""); loRec.Code != http.StatusUnauthorized {
 			t.Errorf("%s sem login: status %d", lcRota, loRec.Code)

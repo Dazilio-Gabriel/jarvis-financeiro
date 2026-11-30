@@ -139,7 +139,7 @@ func (s *Servidor) Rotas() http.Handler {
 	loProt := s.exigirLogin(loPriv)
 	for _, lcRota := range []string{"/api/auth/eu", "/api/admin/", "/api/familia", "/api/familia/", "/api/categorias", "/api/categorias/",
 		"/api/regras", "/api/regras/", "/api/categorizar/", "/api/transacoes", "/api/transacoes/", "/api/resumo", "/api/evolucao",
-		"/api/estatisticas", "/api/patrimonio", "/api/ativos", "/api/ativos/", "/api/cambio/", "/api/chat", "/api/importar", "/api/importacoes"} {
+		"/api/estatisticas", "/api/parcelas", "/api/parcelas/", "/api/patrimonio", "/api/ativos", "/api/ativos/", "/api/cambio/", "/api/chat", "/api/importar", "/api/importacoes"} {
 		loMux.Handle(lcRota, loProt)
 	}
 
