@@ -68,10 +68,12 @@ func (s *Servidor) importar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// categoriza pelas regras antes de gravar, para nao precisar de segundo passe
-	lnCateg := 0
-	if laRegr, err := s.dados(r).ListarRegras(r.Context()); err == nil {
-		lnCateg = importador.NovoCategorizador(laRegr).AplicarEm(laTran)
+	// categoriza antes de gravar, para nao precisar de segundo passe: primeiro a parcela nova de
+	// compra que ja existe (herda a categoria da compra), depois regras e lojas conhecidas
+	lnCateg, err := s.categorizarImportadas(r, laTran)
+	if err != nil {
+		erroInterno(w, err)
+		return
 	}
 
 	// prever=1 devolve o que ACONTECERIA sem gravar nada — usado na tela de conferencia
@@ -163,4 +165,24 @@ func (s *Servidor) listarImportacoes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	responderJSON(w, http.StatusOK, map[string]any{"importacoes": laDTO})
+}
+
+func (s *Servidor) categorizarImportadas(r *http.Request, paTran []financas.Transacao) (int, error) {
+	ctx := r.Context()
+	loDado := s.dados(r)
+	laExis, err := loDado.Listar(ctx, financas.Filtro{Tipo: financas.Debito, Parceladas: true, SemLimite: true})
+	if err != nil {
+		return 0, err
+	}
+	lnCate := financas.HerdarCategoria(paTran, laExis)
+
+	laRegr, err := loDado.ListarRegras(ctx)
+	if err != nil {
+		return 0, err
+	}
+	laCate, err := loDado.ListarCategorias(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return lnCate + importador.NovoCategorizador(laRegr).ComCategorias(laCate).AplicarEm(paTran), nil
 }

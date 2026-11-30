@@ -26,10 +26,15 @@ type RegraCategoria struct {
 	Prioridade  int // desempata quando mais de uma casa; maior vence
 }
 
-// Casa diz se a descricao bate com o padrao, ignorando acento e caixa
+// Casa diz se a descricao bate com o padrao, ignorando acento e caixa.
+// Compra de marketplace so casa com regra que cite o marketplace: a regra "MERCADO" (supermercado)
+// pegava "MERCADO*MERCADOLIVRE" e mandava jogo para o mercado.
 func (r RegraCategoria) Casa(pcDesc string) bool {
 	lcPadr := util.NormText(r.Padrao)
 	if lcPadr == "" {
+		return false
+	}
+	if Marketplace(pcDesc) && !Marketplace(lcPadr) {
 		return false
 	}
 	return strings.Contains(util.NormText(pcDesc), lcPadr)

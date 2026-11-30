@@ -4,8 +4,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 	"unicode"
+
+	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/util"
 )
 
 // Estabelecimento agrupa os gastos de um mesmo lugar: "no BH gastei X em N compras"
@@ -14,18 +15,6 @@ type Estabelecimento struct {
 	CategoriaID *int64
 	Total       Centavos
 	Quantidade  int
-}
-
-// CompraParcelada e uma parcela que aparece na fatura do mes
-type CompraParcelada struct {
-	Estabelecimento string
-	Descricao       string
-	CategoriaID     *int64
-	Atual           int
-	Total           int
-	Valor           Centavos // valor de uma parcela
-	Restante        Centavos // o que ainda falta pagar depois desta
-	Termina         time.Time
 }
 
 var (
@@ -63,7 +52,82 @@ func NomeEstabelecimento(pcDesc string) string {
 	for len(laPala) > 1 && soDigitos(laPala[len(laPala)-1]) {
 		laPala = laPala[:len(laPala)-1]
 	}
-	return oReEspa.ReplaceAllString(strings.Join(laPala, " "), " ")
+	lcNome = oReEspa.ReplaceAllString(strings.Join(laPala, " "), " ")
+
+	// o nome real some no corte do "*": "MERCADO*MERCADOLIVRE" virava "MERCADO" (e a IA lia supermercado)
+	lcComp := compacto(pcDesc)
+	for _, loApel := range aApelidos {
+		if strings.Contains(lcComp, loApel.trecho) {
+			return loApel.nome
+		}
+	}
+	return lcNome
+}
+
+// apelidos de loja que a fatura escreve de varios jeitos
+var aApelidos = []struct{ trecho, nome string }{
+	{"MERCADOLIVRE", "MERCADO LIVRE"},
+	{"MERCADOLIBRE", "MERCADO LIVRE"},
+}
+
+// compacto deixa so letras e digitos, em maiuscula e sem acento: "Mercado*Mercadolivre" e
+// "MERCADO LIVRE" viram o mesmo trecho
+func compacto(pcText string) string {
+	var loBuff strings.Builder
+	for _, lcChar := range util.NormText(pcText) {
+		if unicode.IsLetter(lcChar) || unicode.IsDigit(lcChar) {
+			loBuff.WriteRune(lcChar)
+		}
+	}
+	return loBuff.String()
+}
+
+// lojas que vendem de tudo: a mesma loja pode ser jogo, roupa ou mercado. Cada compra e
+// perguntada a pessoa e nenhuma vira regra.
+var aMarketplaces = []string{
+	"MERCADOLIVRE", "MERCADOLIBRE", "SHOPEE", "ALIEXPRESS", "AMAZON", "MAGALU", "MAGAZINELUIZA",
+	"AMERICANAS", "CASASBAHIA", "TEMU",
+}
+
+// "Amazon Prime", "Amazon Music"... sao assinatura, nao a loja
+var aForaMarketplace = []string{"PRIME", "MUSIC", "KINDLE", "AWS", "AUDIBLE"}
+
+// Marketplace diz se a descricao (ou o padrao de uma regra) e de loja que vende de tudo
+func Marketplace(pcDesc string) bool {
+	lcComp := compacto(pcDesc)
+	for _, lcFora := range aForaMarketplace {
+		if strings.Contains(lcComp, lcFora) {
+			return false
+		}
+	}
+	for _, lcLoja := range aMarketplaces {
+		if strings.Contains(lcComp, lcLoja) {
+			return true
+		}
+	}
+	return false
+}
+
+// lojas que todo mundo sabe o que vendem. A mesma lista esta na migration 010 (LIKE), para as
+// compras ja importadas: mudou aqui, muda la numa migration nova.
+var aLojasConhecidas = []struct{ trecho, categoria string }{
+	{"STEAM", "Jogos"}, {"KABUM", "Jogos"}, {"NUUVEM", "Jogos"}, {"PLAYSTATION", "Jogos"},
+	{"XBOX", "Jogos"}, {"NINTENDO", "Jogos"}, {"EPICGAMES", "Jogos"}, {"RIOTGAMES", "Jogos"},
+	{"BLIZZARD", "Jogos"}, {"BATTLENET", "Jogos"}, {"UBISOFT", "Jogos"}, {"G2A", "Jogos"},
+	{"ENEBA", "Jogos"}, {"GREENMAN", "Jogos"}, {"GOGCOM", "Jogos"}, {"PICHAU", "Jogos"},
+	{"TERABYTE", "Jogos"},
+}
+
+// CategoriaConhecida devolve o nome da categoria de uma loja conhecida ("" quando nao e).
+// So vale se a familia tiver a categoria com esse nome; quem nao tem segue para a IA.
+func CategoriaConhecida(pcDesc string) string {
+	lcComp := compacto(pcDesc)
+	for _, loLoja := range aLojasConhecidas {
+		if strings.Contains(lcComp, loLoja.trecho) {
+			return loLoja.categoria
+		}
+	}
+	return ""
 }
 
 func soDigitos(pcText string) bool {
@@ -95,32 +159,4 @@ func PorEstabelecimento(paTran []Transacao) []Estabelecimento {
 	}
 	sort.SliceStable(laEsta, func(i, j int) bool { return laEsta[i].Total > laEsta[j].Total })
 	return laEsta
-}
-
-// Parceladas devolve as compras parceladas presentes nas transacoes, com o que falta pagar.
-// O termino conta a partir do mes de referencia (o da fatura em que a parcela aparece).
-func Parceladas(paTran []Transacao) []CompraParcelada {
-	laParc := []CompraParcelada{}
-	for _, loTran := range paTran {
-		if loTran.Tipo != Debito {
-			continue
-		}
-		lnAtua, lnTota, llOk := Parcela(loTran.Descricao)
-		if !llOk {
-			continue
-		}
-		lnValo := -loTran.Valor
-		laParc = append(laParc, CompraParcelada{
-			Estabelecimento: NomeEstabelecimento(loTran.Descricao),
-			Descricao:       loTran.Descricao,
-			CategoriaID:     loTran.CategoriaID,
-			Atual:           lnAtua,
-			Total:           lnTota,
-			Valor:           lnValo,
-			Restante:        lnValo * Centavos(lnTota-lnAtua),
-			Termina:         loTran.Referencia().AddDate(0, lnTota-lnAtua, 0),
-		})
-	}
-	sort.SliceStable(laParc, func(i, j int) bool { return laParc[i].Restante > laParc[j].Restante })
-	return laParc
 }

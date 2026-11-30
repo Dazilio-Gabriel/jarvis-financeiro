@@ -97,12 +97,19 @@ func (t Transacao) Referencia() time.Time {
 	return util.InicMes(t.Data)
 }
 
-// "Loja X - Parcela 2/10" no titulo da fatura do Nubank (e variacoes "PARC 02/10")
-var oRePar = regexp.MustCompile(`(?i)\bparc(?:ela)?\.?\s*(\d{1,2})\s*/\s*(\d{1,2})\b`)
+var (
+	// "Loja X - Parcela 2/10" no titulo da fatura do Nubank (e variacoes "PARC 02/10")
+	oRePar = regexp.MustCompile(`(?i)\bparc(?:ela)?\.?\s*(\d{1,2})\s*/\s*(\d{1,2})\b`)
+	// "Pix no Crédito - LOJA - 2/3": so com esse comeco, porque " - 05/12" solto pode ser data
+	oReParPix = regexp.MustCompile(`(?i)^(?:pix|boleto) no cr[eé]dito\b.*\s-\s+(\d{1,2})/(\d{1,2})\s*$`)
+)
 
 // Parcela le "Parcela N/M" da descricao. ok=false quando a compra e a vista.
 func Parcela(pcDesc string) (pnAtua, pnTota int, llOk bool) {
 	laAcha := oRePar.FindStringSubmatch(pcDesc)
+	if laAcha == nil {
+		laAcha = oReParPix.FindStringSubmatch(pcDesc)
+	}
 	if laAcha == nil {
 		return 0, 0, false
 	}

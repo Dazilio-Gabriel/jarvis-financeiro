@@ -2,25 +2,20 @@ package web
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/financas"
-	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/util"
 )
 
 // quantos meses o grafico de evolucao por categoria mostra
 const nMesesEvolucao = 6
 
-// estatisticas alimenta a tela de estatisticas de um mes (mes de referencia: o da fatura)
+// estatisticas alimenta a tela de estatisticas de um mes (mes de referencia: o da fatura).
+// As compras parceladas vem de /api/parcelas.
 func (s *Servidor) estatisticas(w http.ResponseWriter, r *http.Request) {
-	ldMes := util.InicMes(time.Now())
-	if lcMes := r.URL.Query().Get("mes"); lcMes != "" {
-		ldVale, err := time.ParseInLocation("2006-01", lcMes, time.Local)
-		if err != nil {
-			erroJSON(w, http.StatusBadRequest, "mes fora do formato AAAA-MM")
-			return
-		}
-		ldMes = ldVale
+	ldMes, err := mesDaURL(r)
+	if err != nil {
+		erroJSON(w, http.StatusBadRequest, "mes fora do formato AAAA-MM")
+		return
 	}
 	ldFim := ldMes.AddDate(0, 1, -1)
 	ctx := r.Context()
@@ -46,17 +41,7 @@ func (s *Servidor) estatisticas(w http.ResponseWriter, r *http.Request) {
 		erroInterno(w, err)
 		return
 	}
-	loCate := map[int64]financas.Categoria{}
-	for _, loItem := range laCate {
-		loCate[loItem.ID] = loItem
-	}
-	nomeCor := func(poID *int64) (string, string) {
-		if poID == nil {
-			return "Sem categoria", financas.CorSemCategoria
-		}
-		loItem := loCate[*poID]
-		return loItem.Nome, loItem.Cor
-	}
+	nomeCor := nomeCorDe(laCate)
 
 	// categorias do mes, com o total do mes anterior para comparar
 	loTotAnte := map[string]int64{}
@@ -102,27 +87,6 @@ func (s *Servidor) estatisticas(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// parcelas que caem neste mes e quanto ainda vem pela frente
-	laParc := financas.Parceladas(laTran)
-	laParDTO := make([]map[string]any, 0, len(laParc))
-	var lnParMes, lnParFut int64
-	for _, loParc := range laParc {
-		lcNome, lcCor := nomeCor(loParc.CategoriaID)
-		lnParMes += int64(loParc.Valor)
-		lnParFut += int64(loParc.Restante)
-		laParDTO = append(laParDTO, map[string]any{
-			"estabelecimento":   loParc.Estabelecimento,
-			"descricao":         loParc.Descricao,
-			"categoria":         lcNome,
-			"cor":               lcCor,
-			"atual":             loParc.Atual,
-			"total":             loParc.Total,
-			"valor_centavos":    int64(loParc.Valor),
-			"restante_centavos": int64(loParc.Restante),
-			"termina":           loParc.Termina.Format("2006-01"),
-		})
-	}
-
 	// evolucao por categoria nos ultimos meses, para o grafico empilhado
 	laEvol := make([]map[string]any, 0, nMesesEvolucao)
 	for lnIdx := nMesesEvolucao - 1; lnIdx >= 0; lnIdx-- {
@@ -146,16 +110,13 @@ func (s *Servidor) estatisticas(w http.ResponseWriter, r *http.Request) {
 	}
 
 	responderJSON(w, http.StatusOK, map[string]any{
-		"mes":                      ldMes.Format("2006-01"),
-		"saidas_centavos":          int64(loResu.Saidas),
-		"entradas_centavos":        int64(loResu.Entradas),
-		"saidas_mes_anterior":      int64(loAnte.Saidas),
-		"transacoes":               loResu.Transacoes,
-		"categorias":               laCatDTO,
-		"estabelecimentos":         laEstDTO,
-		"parcelas":                 laParDTO,
-		"parcelas_mes_centavos":    lnParMes,
-		"parcelas_futuro_centavos": lnParFut,
-		"evolucao":                 laEvol,
+		"mes":                 ldMes.Format("2006-01"),
+		"saidas_centavos":     int64(loResu.Saidas),
+		"entradas_centavos":   int64(loResu.Entradas),
+		"saidas_mes_anterior": int64(loAnte.Saidas),
+		"transacoes":          loResu.Transacoes,
+		"categorias":          laCatDTO,
+		"estabelecimentos":    laEstDTO,
+		"evolucao":            laEvol,
 	})
 }

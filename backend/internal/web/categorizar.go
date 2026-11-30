@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"sort"
@@ -21,16 +22,23 @@ func (s *Servidor) ComCategorizador(poMode assistente.ModeloJSON) *Servidor {
 	return s
 }
 
-// pendencia e um estabelecimento com compras ainda sem categoria
+// pendencia e um estabelecimento com compras ainda sem categoria. Em loja que vende de tudo
+// (Mercado Livre, Shopee...) e uma compra so: cada uma pode ser uma coisa, entao cada uma e
+// perguntada, e a resposta nao vira regra.
 type pendencia struct {
+	Chave           string `json:"chave"` // o estabelecimento; no marketplace, "compra-<id>"
 	Estabelecimento string `json:"estabelecimento"`
 	Compras         int    `json:"compras"`
 	TotalCentavos   int64  `json:"total_centavos"`
 	Exemplo         string `json:"exemplo"`
+	Marketplace     bool   `json:"marketplace"`
+	Data            string `json:"data,omitempty"`     // marketplace: quando foi a compra
+	Parcelas        int    `json:"parcelas,omitempty"` // marketplace parcelado: em quantas vezes
 	transacoes      []int64
 }
 
-// pendencias agrupa por estabelecimento as saidas sem categoria, do maior gasto para o menor
+// pendencias agrupa por estabelecimento as saidas sem categoria, do maior gasto para o menor.
+// Marketplace sai por compra: as parcelas de uma compra juntas, a compra a vista sozinha.
 func (s *Servidor) pendencias(r *http.Request) ([]*pendencia, error) {
 	laTran, err := s.dados(r).Listar(r.Context(), financas.Filtro{SemCategoria: true, SemLimite: true, Tipo: financas.Debito})
 	if err != nil {
@@ -38,17 +46,49 @@ func (s *Servidor) pendencias(r *http.Request) ([]*pendencia, error) {
 	}
 	loIdx := map[string]*pendencia{}
 	laPend := []*pendencia{}
+	laMark := []financas.Transacao{}
 	for _, loTran := range laTran {
+		if financas.Marketplace(loTran.Descricao) {
+			laMark = append(laMark, loTran)
+			continue
+		}
 		lcNome := financas.NomeEstabelecimento(loTran.Descricao)
 		loPend, llExis := loIdx[lcNome]
 		if !llExis {
-			loPend = &pendencia{Estabelecimento: lcNome, Exemplo: loTran.Descricao}
+			loPend = &pendencia{Chave: lcNome, Estabelecimento: lcNome, Exemplo: loTran.Descricao}
 			loIdx[lcNome] = loPend
 			laPend = append(laPend, loPend)
 		}
 		loPend.Compras++
 		loPend.TotalCentavos += int64(-loTran.Valor)
 		loPend.transacoes = append(loPend.transacoes, loTran.ID)
+	}
+
+	loParc := map[int64]bool{}
+	for _, loComp := range financas.ComprasParceladas(laMark) {
+		ldPrim := loComp.Parcelas[0].Data
+		for _, loItem := range loComp.Parcelas {
+			loParc[loItem.ID] = true
+			if loItem.Data.Before(ldPrim) {
+				ldPrim = loItem.Data
+			}
+		}
+		laPend = append(laPend, &pendencia{
+			Chave: fmt.Sprintf("compra-%d", loComp.ID), Estabelecimento: loComp.Estabelecimento,
+			Compras: len(loComp.Parcelas), TotalCentavos: int64(loComp.ValorTotal()),
+			Exemplo: loComp.Descricao, Marketplace: true, Data: util.FormISO(ldPrim),
+			Parcelas: loComp.Total, transacoes: loComp.IDs(),
+		})
+	}
+	for _, loTran := range laMark {
+		if loParc[loTran.ID] {
+			continue
+		}
+		laPend = append(laPend, &pendencia{
+			Chave: fmt.Sprintf("compra-%d", loTran.ID), Estabelecimento: financas.NomeEstabelecimento(loTran.Descricao),
+			Compras: 1, TotalCentavos: int64(-loTran.Valor), Exemplo: loTran.Descricao, Marketplace: true,
+			Data: util.FormISO(loTran.Data), transacoes: []int64{loTran.ID},
+		})
 	}
 	sort.SliceStable(laPend, func(i, j int) bool { return laPend[i].TotalCentavos > laPend[j].TotalCentavos })
 	return laPend, nil
@@ -65,8 +105,10 @@ func (s *Servidor) aplicar(r *http.Request, poPend *pendencia, pnCate int64, poR
 		}
 	}
 	lcPadr := util.NormText(poPend.Estabelecimento)
-	if len(lcPadr) < 3 || poRegr[lcPadr] {
-		return false, nil // padrao curto casaria com meio mundo; e regra repetida nao ajuda
+	if poPend.Marketplace || len(lcPadr) < 3 || poRegr[lcPadr] {
+		// marketplace: a proxima compra la pode ser outra coisa. Padrao curto casaria com meio
+		// mundo; e regra repetida nao ajuda
+		return false, nil
 	}
 	if _, err := loDado.CriarRegra(r.Context(), financas.RegraCategoria{
 		Padrao: lcPadr, CategoriaID: pnCate, Prioridade: len(lcPadr),
@@ -133,20 +175,34 @@ func (s *Servidor) categorizarIA(w http.ResponseWriter, r *http.Request) {
 		laNome = append(laNome, loCate.Nome)
 		loIDCa[loCate.Nome] = loCate.ID
 	}
+	// loja conhecida (Steam -> Jogos) nao gasta IA; marketplace nem vai para a IA: a pessoa decide
+	loPorN := map[string]string{}
+	for lcNome := range loIDCa {
+		loPorN[util.NormText(lcNome)] = lcNome
+	}
+	loMapa := map[string]string{}
 	laEsta := make([]string, 0, len(laPend))
 	for _, loPend := range laPend {
+		if loPend.Marketplace {
+			continue
+		}
+		if lcCate, llTem := loPorN[util.NormText(financas.CategoriaConhecida(loPend.Exemplo))]; llTem {
+			loMapa[loPend.Chave] = lcCate
+			continue
+		}
 		laEsta = append(laEsta, loPend.Estabelecimento)
 	}
 
-	loMapa := map[string]string{}
-	lnToke := 0
 	if len(laEsta) > 0 {
-		loMapa, lnToke, err = assistente.SugerirCategorias(r.Context(), s.catIA, laEsta, laNome)
+		loSuge, lnToke, err := assistente.SugerirCategorias(r.Context(), s.catIA, laEsta, laNome)
 		if err != nil {
 			erroJSON(w, http.StatusBadGateway, "a IA nao conseguiu responder agora, tente de novo")
 			return
 		}
 		s.auth.RegistrarUsoIA(r.Context(), usuarioDe(r).ID, lnToke)
+		for lcEsta, lcCate := range loSuge {
+			loMapa[lcEsta] = lcCate // fora do marketplace a chave e o proprio estabelecimento
+		}
 	}
 
 	loRegr, err := s.regrasExistentes(r)
@@ -158,7 +214,7 @@ func (s *Servidor) categorizarIA(w http.ResponseWriter, r *http.Request) {
 	loPorC := map[string]int{}
 	laFalt := []*pendencia{}
 	for _, loPend := range laPend {
-		lcCate, llOk := loMapa[loPend.Estabelecimento]
+		lcCate, llOk := loMapa[loPend.Chave]
 		if !llOk {
 			laFalt = append(laFalt, loPend)
 			continue
@@ -186,11 +242,19 @@ func (s *Servidor) categorizarIA(w http.ResponseWriter, r *http.Request) {
 // responderPendencia: o usuario diz a categoria de um estabelecimento que a IA nao reconheceu
 func (s *Servidor) responderPendencia(w http.ResponseWriter, r *http.Request) {
 	var loCorp struct {
-		Estabelecimento string `json:"estabelecimento"`
+		Chave           string `json:"chave"`
+		Estabelecimento string `json:"estabelecimento"` // cliente antigo, sem chave
 		CategoriaID     int64  `json:"categoria_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&loCorp); err != nil || loCorp.Estabelecimento == "" || loCorp.CategoriaID == 0 {
-		erroJSON(w, http.StatusBadRequest, "informe estabelecimento e categoria_id")
+	if err := json.NewDecoder(r.Body).Decode(&loCorp); err != nil || loCorp.CategoriaID == 0 {
+		erroJSON(w, http.StatusBadRequest, "informe chave e categoria_id")
+		return
+	}
+	if loCorp.Chave == "" {
+		loCorp.Chave = loCorp.Estabelecimento
+	}
+	if loCorp.Chave == "" {
+		erroJSON(w, http.StatusBadRequest, "informe chave e categoria_id")
 		return
 	}
 	laPend, err := s.pendencias(r)
@@ -204,7 +268,7 @@ func (s *Servidor) responderPendencia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, loPend := range laPend {
-		if loPend.Estabelecimento != loCorp.Estabelecimento {
+		if loPend.Chave != loCorp.Chave {
 			continue
 		}
 		// a regra sai pelo CriarRegra, que recusa categoria de outra familia
@@ -219,7 +283,7 @@ func (s *Servidor) responderPendencia(w http.ResponseWriter, r *http.Request) {
 		responderJSON(w, http.StatusOK, map[string]int{"categorizadas": loPend.Compras})
 		return
 	}
-	erroJSON(w, http.StatusNotFound, "nenhuma compra sem categoria desse estabelecimento")
+	erroJSON(w, http.StatusNotFound, "nenhuma compra sem categoria com essa chave")
 }
 
 var oReCor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -347,8 +411,8 @@ func (s *Servidor) moverCategoria(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for lcPadr := range loAlvo {
-		if len(lcPadr) < 3 {
-			continue
+		if len(lcPadr) < 3 || financas.Marketplace(lcPadr) {
+			continue // marketplace: move o que ja existe, mas a proxima compra la e perguntada
 		}
 		if _, err := loDado.CriarRegra(ctx, financas.RegraCategoria{
 			Padrao: lcPadr, CategoriaID: lnCate, Prioridade: len(lcPadr),

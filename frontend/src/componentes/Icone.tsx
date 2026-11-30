@@ -16,6 +16,13 @@ const P: Record<string, ReactNode> = {
       <path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z" />
     </>
   ),
+  cartao: (
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M2.5 9.5h19" />
+      <path d="M6 15h2M10 15h2M14 15h2" />
+    </>
+  ),
   tendencia: (
     <>
       <path d="M3 17l6-6 4 4 8-8" />

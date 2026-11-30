@@ -382,3 +382,41 @@ Copie o bloco abaixo, preencha e adicione ao fim deste arquivo:
   - **Ícone:** carteira com a faísca do assistente (finanças + IA), escolhida entre quatro opções
     desenhadas e comparadas de 16 a 96 px.
 - **Revisão humana:** _(preencher)_
+
+### 2026-11-30 — Compras parceladas (tela própria, Dashboard, Estatísticas) e Mercado Livre / lojas de jogos
+- **Quem:** Gabriel Dazilio Fanchiotti · **Ferramenta:** Claude Code (Claude Opus 5.5)
+- **Prompt (literal):**
+  > preciso que ajuste a questao das comprar parceladas, abra um menu para isso, deixe eu poder ver na
+  > dashboard principal e em estatisticas, deixe eu clicar e ver, opcao de mudar e tal
+  > pq por exemplo no meu caso tem uma compra do mercado livre que cai em "mercado" mas foi jogos q
+  > comprei, mas esta dupiada por exempolo, inflacionando o valor
+  > sobre o mercado livre, teria como fazer a AI q divide as categorias entender q n é supermecado
+  > direto e me perugntar igual as outras?
+  > adicionar steam, kabum ja direto em jogos tbm por exemplo?
+- **Resultado:**
+  - **Compra, e não parcela:** as linhas "Parcela N/M" de todas as faturas viram uma compra só
+    (mesmo lugar, mesmo número de parcelas, mesma fatura de início; o valor desempata). A mesma
+    parcela duas vezes na mesma fatura vira "cópia" e a tela avisa que pode ser importação repetida.
+  - **Tela "Parceladas"** no menu (`GET /api/parcelas?mes=`): quanto as parcelas levam da fatura, o
+    que falta, compras abertas/quitadas e um gráfico de quanto elas tiram das próximas faturas, por
+    categoria. Cartão no Dashboard e em Estatísticas. Clicar numa compra abre o detalhe: linha do
+    tempo das parcelas, valor total, o que já foi e o que falta, troca de categoria para todas as
+    parcelas (`PUT /api/parcelas/{id}/categoria`) e "apagar a repetida"
+    (`DELETE /api/parcelas/{id}/repetidas`). O hash da linha apagada fica em `transacoes_removidas`
+    (migration 010) para a cópia não voltar quando o arquivo for importado de novo.
+  - **Parcela nova herda a categoria da compra** na importação (a 4/12 entra como a 3/12 estava).
+  - **Mercado Livre:** "MERCADO*MERCADOLIVRE" era cortado em "MERCADO" e a IA lia supermercado. Agora
+    vira "MERCADO LIVRE"; loja que vende de tudo (Mercado Livre, Amazon, Shopee, AliExpress, Magalu,
+    Americanas, Casas Bahia, Temu) não vai para a IA nem vira regra: cada compra é perguntada. A
+    migration 010 devolve para "sem categoria" o que do Mercado Livre tinha caído em Mercado e apaga a
+    regra "mercado" quando ela apontava para outra categoria.
+  - **Lojas conhecidas:** Steam, Kabum, Nuuvem, PlayStation, Xbox, Nintendo, Epic, Riot, Blizzard,
+    Ubisoft, G2A, Eneba, GOG, Pichau, Terabyte entram direto em Jogos (na importação e na
+    categorização, sem gastar IA), quando a família tem essa categoria. A migration move as compras
+    antigas dessas lojas que estavam sem categoria, em Lazer ou em Outros.
+  - Correção de passagem: as barras de "Onde você mais gastou" e das parcelas em Estatísticas
+    apareciam sempre cheias (a animação sobrescrevia a largura).
+  - Testes: agrupamento por compra, cópia na fatura, compras diferentes no mesmo lugar, herança de
+    categoria, marketplace, lojas conhecidas, regra "MERCADO" sem pegar Mercado Livre, Pix parcelado
+    do Nubank; integração no MySQL 8.4 do apagar com reimportação.
+- **Revisão humana:** _(preencher)_

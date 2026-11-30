@@ -285,24 +285,68 @@ export type Estatisticas = {
     orcamento_centavos: number | null
   }[]
   estabelecimentos: { nome: string; categoria: string; cor: string; total_centavos: number; quantidade: number }[]
-  parcelas: {
-    estabelecimento: string
-    descricao: string
-    categoria: string
-    cor: string
-    atual: number
-    total: number
-    valor_centavos: number
-    restante_centavos: number
-    termina: string
-  }[]
-  parcelas_mes_centavos: number
-  parcelas_futuro_centavos: number
   evolucao: { mes: string; total_centavos: number; categorias: { nome: string; cor: string; total_centavos: number }[] }[]
 }
 
 export const buscarEstatisticas = (mes: string, sinal?: AbortSignal) =>
   pedir<Estatisticas>(`/api/estatisticas?mes=${mes}`, { signal: sinal }).then(comCoresDoTema)
+
+/** Uma linha de fatura de uma compra parcelada. */
+export type ParcelaImportada = {
+  id: number
+  numero: number
+  mes: string // AAAA-MM da fatura
+  data: string
+  valor_centavos: number
+  descricao: string
+}
+
+/** Todas as parcelas de uma compra juntas. numero, pagas, no_mes e restante sao do mes pedido. */
+export type CompraParcelada = {
+  id: number
+  estabelecimento: string
+  descricao: string
+  categoria_id: number | null
+  categoria: string
+  cor: string
+  total: number
+  valor_centavos: number // uma parcela
+  copias: number // >1: a mesma parcela aparece repetida na fatura
+  inicio: string
+  termina: string
+  numero: number // parcela que cai na fatura do mes (<1 ainda nao comecou, >total ja acabou)
+  pagas: number
+  no_mes_centavos: number
+  restante_centavos: number
+  valor_total_centavos: number
+  situacao: 'ativa' | 'futura' | 'quitada'
+  parcelas: ParcelaImportada[]
+}
+
+export type Parceladas = {
+  mes: string
+  compras: CompraParcelada[]
+  no_mes_centavos: number
+  restante_centavos: number
+  ativas: number
+  repetidas: number
+  projecao: { mes: string; total_centavos: number; categorias: { nome: string; cor: string; total_centavos: number }[] }[]
+}
+
+export const buscarParceladas = (mes: string, sinal?: AbortSignal) =>
+  pedir<Parceladas>(`/api/parcelas?mes=${mes}`, { signal: sinal }).then(comCoresDoTema)
+
+/** Muda a categoria de todas as parcelas da compra (as proximas faturas herdam). */
+export const categorizarCompra = (id: number, categoria_id: number | null) =>
+  pedir<{ parcelas: number }>(`/api/parcelas/${id}/categoria`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ categoria_id }),
+  })
+
+/** Apaga as parcelas repetidas da compra; reimportar a fatura nao traz de volta. */
+export const apagarRepetidas = (id: number) =>
+  pedir<{ removidas: number }>(`/api/parcelas/${id}/repetidas`, { method: 'DELETE' })
 
 export type Usuario = {
   id: number
@@ -384,7 +428,17 @@ export type PainelAdmin = {
 
 export const buscarPainelAdmin = (sinal?: AbortSignal) => pedir<PainelAdmin>('/api/admin/painel', { signal: sinal })
 
-export type Pendencia = { estabelecimento: string; compras: number; total_centavos: number; exemplo: string }
+/** marketplace: uma compra so (Mercado Livre vende de tudo), com a data e as parcelas */
+export type Pendencia = {
+  chave: string
+  estabelecimento: string
+  compras: number
+  total_centavos: number
+  exemplo: string
+  marketplace: boolean
+  data?: string
+  parcelas?: number
+}
 
 export type ResultadoCategorizacao = {
   categorizadas: number
@@ -398,8 +452,8 @@ export const categorizarComIA = () => postarJSON<ResultadoCategorizacao>('/api/c
 export const buscarPendencias = (sinal?: AbortSignal) =>
   pedir<{ pendencias: Pendencia[] }>('/api/categorizar/pendentes', { signal: sinal }).then(comCoresDoTema)
 
-export const responderPendencia = (estabelecimento: string, categoria_id: number) =>
-  postarJSON<{ categorizadas: number }>('/api/categorizar/estabelecimento', { estabelecimento, categoria_id })
+export const responderPendencia = (chave: string, categoria_id: number) =>
+  postarJSON<{ categorizadas: number }>('/api/categorizar/estabelecimento', { chave, categoria_id })
 
 export const criarCategoria = (nome: string, cor: string) =>
   postarJSON<{ id: number; nome: string; cor: string }>('/api/categorias', { nome, cor }).then(comCoresDoTema)

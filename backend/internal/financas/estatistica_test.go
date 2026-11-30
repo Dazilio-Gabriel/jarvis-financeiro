@@ -2,7 +2,6 @@ package financas
 
 import (
 	"testing"
-	"time"
 )
 
 func TestNomeEstabelecimento(t *testing.T) {
@@ -20,6 +19,10 @@ func TestNomeEstabelecimento(t *testing.T) {
 		"Pix no Crédito - DLocal Brasil Instituicao de Pagamento S A - 3/3": "DLOCAL BRASIL INSTITUICAO DE PAGAMENTO S A",
 		"Pix no Crédito - DLocal Brasil Instituicao de Pagamento S A - 1/2": "DLOCAL BRASIL INSTITUICAO DE PAGAMENTO S A",
 		"Boleto no Crédito - HDI Seguros S A":                               "HDI SEGUROS S A",
+		// o corte no "*" deixava so "MERCADO" e a IA lia supermercado
+		"Mercado*Mercadolivre - Parcela 3/12": "MERCADO LIVRE",
+		"MERCADOLIVRE*3PRODUTOS":              "MERCADO LIVRE",
+		"Mercado Livre":                       "MERCADO LIVRE",
 	}
 	for lcDesc, lcEspe := range casos {
 		if lcSaid := NomeEstabelecimento(lcDesc); lcSaid != lcEspe {
@@ -39,6 +42,9 @@ func TestParcela(t *testing.T) {
 		{"Netflix", 0, 0, false},
 		{"Parcela 5/3", 0, 0, false}, // atual maior que o total: dado quebrado
 		{"Mercado 2/10 unidades", 0, 0, false},
+		{"Pix no Crédito - DLocal Brasil - 3/3", 3, 3, true},
+		{"Boleto no Crédito - Loja X - 2/5", 2, 5, true},
+		{"Pagamento - 10/11", 0, 0, false}, // " - dd/mm" fora do Pix no credito pode ser data
 	}
 	for _, c := range casos {
 		lnAtua, lnTota, llOk := Parcela(c.desc)
@@ -48,13 +54,12 @@ func TestParcela(t *testing.T) {
 	}
 }
 
-func TestPorEstabelecimentoEParceladas(t *testing.T) {
-	ldNov := time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local)
+func TestPorEstabelecimento(t *testing.T) {
 	laTran := []Transacao{
 		{Descricao: "Supermercados Bh", Valor: -10000, Tipo: Debito},
 		{Descricao: "SUPERMERCADOS BH", Valor: -5000, Tipo: Debito},
 		{Descricao: "Ifood *Lanche", Valor: -3000, Tipo: Debito},
-		{Descricao: "Magazine Luiza - Parcela 2/10", Valor: -20000, Tipo: Debito, MesRef: ldNov},
+		{Descricao: "Magazine Luiza - Parcela 2/10", Valor: -20000, Tipo: Debito},
 		{Descricao: "Estorno", Valor: 999, Tipo: Credito}, // entrada nao e gasto
 	}
 
@@ -64,15 +69,6 @@ func TestPorEstabelecimentoEParceladas(t *testing.T) {
 	}
 	if laEsta[1].Total != 15000 || laEsta[1].Quantidade != 2 {
 		t.Errorf("BH = %+v, esperado R$ 150,00 em 2 compras", laEsta[1])
-	}
-
-	laParc := Parceladas(laTran)
-	if len(laParc) != 1 {
-		t.Fatalf("parceladas = %+v", laParc)
-	}
-	loParc := laParc[0]
-	if loParc.Restante != 160000 || loParc.Termina.Month() != time.July || loParc.Termina.Year() != 2027 {
-		t.Errorf("parcela = %+v; esperado faltando R$ 1.600,00 e terminando em 07/2027", loParc)
 	}
 }
 

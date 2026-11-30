@@ -1,14 +1,10 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { buscarEstatisticas, type Estatisticas as Dados } from '../api'
+import { buscarEstatisticas, buscarParceladas, type Estatisticas as Dados } from '../api'
 import Rosca from '../componentes/Rosca'
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, SeletorVisao, Vazio } from '../componentes/Base'
-import { fmtBRL, linkCategoria, mesAtual, NOMES_MES, rotuloMes, useBusca } from '../util'
-
-const curtoMes = (mes: string) => {
-  const [a, m] = mes.split('-')
-  return `${NOMES_MES[Number(m) - 1].slice(0, 3)}/${a.slice(2)}`
-}
+import { DetalheCompra, ListaCompras } from '../componentes/Parceladas'
+import { fmtBRL, linkCategoria, mesAtual, mesCurto, ordenarCompras, rotuloMes, useBusca } from '../util'
 
 // variacao contra o mes anterior, em texto: "▲ 12%" / "▼ 8%" / "novo"
 function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
@@ -23,6 +19,9 @@ export default function Estatisticas() {
   const [mes, setMes] = useState(mesAtual())
   const [visao, setVisao] = useState('')
   const [estado, recarregar] = useBusca((s) => buscarEstatisticas(mes, s), [mes, visao])
+  // parcela e sempre do mes da fatura, qualquer que seja a visao
+  const [parcelas, recarregarParcelas] = useBusca((s) => buscarParceladas(mes, s), [mes])
+  const [aberta, setAberta] = useState<number | null>(null)
 
   const cabecalho = (
     <Cabecalho
@@ -74,6 +73,13 @@ export default function Estatisticas() {
   const maiorEsta = Math.max(...d.estabelecimentos.map((e) => e.total_centavos), 1)
   const maiorMes = Math.max(...d.evolucao.map((m) => m.total_centavos), 1)
   const topo = d.estabelecimentos[0]
+  const p = parcelas.fase === 'ok' ? parcelas.dados : null
+  const ativas = p ? ordenarCompras(p.compras).filter((c) => c.situacao === 'ativa') : []
+  const compra = p?.compras.find((c) => c.id === aberta)
+  const aoMudarCompra = () => {
+    recarregarParcelas()
+    recarregar() // a categoria da compra muda os totais por categoria do mes
+  }
 
   return (
     <>
@@ -82,8 +88,8 @@ export default function Estatisticas() {
       <section className="kpis">
         <Kpi rotulo="Gasto no mês" centavos={d.saidas_centavos} cor="vermelho" destaque indice={0} />
         <Kpi rotulo="Mês anterior" centavos={d.saidas_mes_anterior} indice={1} />
-        <Kpi rotulo="Parcelas neste mês" centavos={d.parcelas_mes_centavos} indice={2} />
-        <Kpi rotulo="Parcelas a vencer" centavos={d.parcelas_futuro_centavos} cor="vermelho" indice={3} />
+        <Kpi rotulo="Parcelas nesta fatura" centavos={p?.no_mes_centavos ?? 0} indice={2} />
+        <Kpi rotulo="Parcelas a vencer" centavos={p?.restante_centavos ?? 0} cor="vermelho" indice={3} />
       </section>
 
       {topo && (
@@ -150,7 +156,9 @@ export default function Estatisticas() {
                 <div className="barra">
                   <div
                     className="barra-fill"
-                    style={{ width: `${(e.total_centavos / maiorEsta) * 100}%`, background: e.cor }}
+                    style={
+                      { '--largura': `${(e.total_centavos / maiorEsta) * 100}%`, background: e.cor } as React.CSSProperties
+                    }
                   />
                 </div>
               </li>
@@ -206,38 +214,24 @@ export default function Estatisticas() {
       <Cartao
         titulo="Compras parceladas"
         indice={4}
-        extra={d.parcelas.length > 0 && <Pill tom="alerta">{d.parcelas.length} ativas</Pill>}
+        extra={
+          <span className="cartao-extra">
+            {p && p.repetidas > 0 && <Pill tom="aviso">{p.repetidas} repetidas</Pill>}
+            {ativas.length > 0 && <Pill tom="alerta">{ativas.length} ativas</Pill>}
+            <NavLink to="/parcelas" className="link">
+              ver todas →
+            </NavLink>
+          </span>
+        }
       >
-        {d.parcelas.length === 0 ? (
-          <p className="dica">Nenhuma parcela neste mês.</p>
-        ) : (
-          <ul className="lista-parc">
-            {d.parcelas.map((p, i) => (
-              <li key={`${p.descricao}-${i}`}>
-                <div className="parc-topo">
-                  <strong>{p.estabelecimento}</strong>
-                  <span className="num">{fmtBRL(p.valor_centavos)}/mês</span>
-                </div>
-                <div className="barra">
-                  <div
-                    className="barra-fill"
-                    style={{ width: `${(p.atual / p.total) * 100}%`, background: p.cor }}
-                  />
-                </div>
-                <div className="parc-rodape">
-                  <span>
-                    parcela {p.atual} de {p.total} · {p.categoria}
-                  </span>
-                  <span>
-                    {p.restante_centavos > 0
-                      ? `faltam ${fmtBRL(p.restante_centavos)} · termina em ${curtoMes(p.termina)}`
-                      : 'última parcela'}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        {parcelas.fase === 'carregando' && <Carregando linhas={3} />}
+        {parcelas.fase === 'erro' && <p className="dica">{parcelas.mensagem}</p>}
+        {p &&
+          (ativas.length === 0 ? (
+            <p className="dica">Nenhuma parcela na fatura deste mês.</p>
+          ) : (
+            <ListaCompras compras={ativas} aoAbrir={setAberta} />
+          ))}
       </Cartao>
 
       <Cartao titulo="Evolução por categoria · 6 meses" indice={5}>
@@ -254,11 +248,15 @@ export default function Estatisticas() {
                   />
                 ))}
               </div>
-              <span className="emp-mes">{curtoMes(m.mes)}</span>
+              <span className="emp-mes">{mesCurto(m.mes)}</span>
             </div>
           ))}
         </div>
       </Cartao>
+
+      {compra && p && (
+        <DetalheCompra compra={compra} mes={p.mes} aoFechar={() => setAberta(null)} aoMudar={aoMudarCompra} />
+      )}
     </>
   )
 }

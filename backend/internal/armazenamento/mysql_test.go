@@ -434,3 +434,53 @@ func TestIntegracaoRedefinirSenha(t *testing.T) {
 		t.Errorf("link usado duas vezes: %v", err)
 	}
 }
+
+// parcela repetida apagada na tela nao pode voltar quando o mesmo arquivo for importado de novo
+func TestIntegracaoApagarParcelaRepetida(t *testing.T) {
+	loRepo := abrirTeste(t)
+	loFami := loRepo.Familia(1)
+	ctx := context.Background()
+	ldAbri := time.Date(1999, 4, 1, 0, 0, 0, 0, time.Local)
+
+	laTran := []financas.Transacao{
+		{Data: dia(5), MesRef: ldAbri, Descricao: "MERCADO*MERCADOLIVRE - Parcela 3/12", Valor: -40597, Tipo: financas.Debito, Fonte: "teste"},
+		{Data: dia(5), MesRef: ldAbri, Descricao: "MERCADO*MERCADOLIVRE - Parcela 3/12", Valor: -40597, Tipo: financas.Debito, Fonte: "teste"},
+		{Data: dia(6), MesRef: ldAbri, Descricao: "PADARIA PAO QUENTE", Valor: -1200, Tipo: financas.Debito, Fonte: "teste"},
+	}
+	laTran[0].GerarHash()
+	laTran[1].GerarHashN(2) // como o importador grava a 2a linha identica do mesmo arquivo
+	laTran[2].GerarHash()
+	lcLimp := `DELETE FROM transacoes_removidas WHERE familia_id = 1 AND hash_externo IN (?, ?, ?)`
+	limpar := func() {
+		loRepo.db.ExecContext(context.Background(), lcLimp, laTran[0].HashExterno, laTran[1].HashExterno, laTran[2].HashExterno)
+	}
+	limpar()
+	t.Cleanup(limpar)
+
+	if lnInse, _, err := loFami.InserirLote(ctx, laTran); err != nil || lnInse != 3 {
+		t.Fatalf("carga: %d inseridas, err %v", lnInse, err)
+	}
+	laParc, err := loFami.Listar(ctx, financas.Filtro{De: ldAbri, Ate: ldAbri.AddDate(0, 1, -1), Parceladas: true, SemLimite: true})
+	if err != nil || len(laParc) != 2 {
+		t.Fatalf("filtro de parceladas trouxe %d (err %v); esperado as 2 parcelas, sem a padaria", len(laParc), err)
+	}
+	laComp := financas.ComprasParceladas(laParc)
+	if len(laComp) != 1 || laComp[0].Copias != 2 {
+		t.Fatalf("compras = %+v; esperado 1 compra com a parcela repetida", laComp)
+	}
+
+	if lnApag, err := loRepo.Familia(2).ApagarTransacoes(ctx, laComp[0].Repetidas()); err != nil || lnApag != 0 {
+		t.Errorf("outra familia apagou %d (err %v)", lnApag, err)
+	}
+	if lnApag, err := loFami.ApagarTransacoes(ctx, laComp[0].Repetidas()); err != nil || lnApag != 1 {
+		t.Fatalf("apagadas %d (err %v); esperado 1", lnApag, err)
+	}
+
+	lnInse, lnDupl, err := loFami.InserirLote(ctx, laTran)
+	if err != nil || lnInse != 0 || lnDupl != 3 {
+		t.Errorf("reimportacao: %d inseridas, %d duplicadas (err %v); a apagada voltou?", lnInse, lnDupl, err)
+	}
+	if lnTota, _ := loFami.Contar(ctx, financas.Filtro{De: ldAbri, Ate: ldAbri.AddDate(0, 1, -1), Parceladas: true}); lnTota != 1 {
+		t.Errorf("sobraram %d parcelas; esperado 1", lnTota)
+	}
+}

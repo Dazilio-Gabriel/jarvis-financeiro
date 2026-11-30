@@ -5,10 +5,11 @@ import {
   criarCategoria,
   responderPendencia,
   type Categoria,
+  type Pendencia,
   type ResultadoCategorizacao,
 } from '../api'
 import { Cartao, Pill } from './Base'
-import { fmtBRL, useBusca } from '../util'
+import { fmtBRL, fmtData, useBusca } from '../util'
 
 /**
  * Categorizacao automatica: a IA classifica o que reconhece (e cria regras para as proximas
@@ -43,17 +44,17 @@ export default function CategorizarIA({
     }
   }
 
-  async function responder(estabelecimento: string, valor: string) {
+  async function responder(p: Pendencia, valor: string) {
     setErro('')
     try {
       let id = Number(valor)
       if (valor === 'nova') {
-        const nome = prompt(`Nome da nova categoria para ${estabelecimento} (ex.: Jogos):`)?.trim()
+        const nome = prompt(`Nome da nova categoria para ${p.estabelecimento} (ex.: Jogos):`)?.trim()
         if (!nome) return
         const nova = await criarCategoria(nome, '') // o servidor escolhe uma cor que a familia nao usa
         id = nova.id
       }
-      await responderPendencia(estabelecimento, id)
+      await responderPendencia(p.chave, id)
       recarregarPendentes()
       aoMudar()
     } catch (e: unknown) {
@@ -74,9 +75,10 @@ export default function CategorizarIA({
     >
       <div className="cat-ia-topo">
         <p className="dica">
-          A IA lê o nome de cada estabelecimento (BH → Mercado, Kabum → Lazer…), grava a categoria e cria
-          uma regra, para as próximas faturas já entrarem separadas. O que ela não reconhecer aparece
-          abaixo para você decidir.
+          A IA lê o nome de cada estabelecimento (BH → Mercado, Steam e Kabum → Jogos…), grava a categoria
+          e cria uma regra, para as próximas faturas já entrarem separadas. O que ela não reconhecer aparece
+          abaixo para você decidir. Loja que vende de tudo (Mercado Livre, Amazon, Shopee) é perguntada
+          compra por compra e não vira regra.
         </p>
         <button className="botao primario" onClick={rodarIA} disabled={rodando || !lista.length}>
           {rodando ? 'categorizando…' : '✦ categorizar com IA'}
@@ -106,14 +108,27 @@ export default function CategorizarIA({
           </span>
           <ul className="cat-ia-lista">
             {lista.map((p) => (
-              <li key={p.estabelecimento}>
+              <li key={p.chave}>
                 <div>
-                  <strong>{p.estabelecimento}</strong>
+                  <strong>
+                    {p.estabelecimento}
+                    {p.marketplace && <Pill tom="aviso">vende de tudo</Pill>}
+                  </strong>
                   <em>
-                    {p.compras} {p.compras === 1 ? 'compra' : 'compras'} · {fmtBRL(p.total_centavos)}
+                    {p.marketplace ? (
+                      <>
+                        {p.data && `compra de ${fmtData(p.data)} · `}
+                        {p.parcelas ? `${p.parcelas}x · total ${fmtBRL(p.total_centavos)}` : fmtBRL(p.total_centavos)} ·
+                        o que foi?
+                      </>
+                    ) : (
+                      <>
+                        {p.compras} {p.compras === 1 ? 'compra' : 'compras'} · {fmtBRL(p.total_centavos)}
+                      </>
+                    )}
                   </em>
                 </div>
-                <select defaultValue="" onChange={(e) => e.target.value && responder(p.estabelecimento, e.target.value)}>
+                <select defaultValue="" onChange={(e) => e.target.value && responder(p, e.target.value)}>
                   <option value="">categoria…</option>
                   {escolhiveis.map((c) => (
                     <option key={c.id} value={c.id}>

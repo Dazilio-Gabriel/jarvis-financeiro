@@ -1671,6 +1671,321 @@ code {
   margin-top: 6px;
 }
 
+/* ============================================================ PARCELADAS */
+
+.lista-parc {
+  gap: 4px; /* o espaco vem do padding do botao de cada linha */
+}
+
+/* a linha inteira e o botao que abre o detalhe da compra */
+.parc-item {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.parc-item:hover {
+  background: var(--hover);
+}
+
+.parc-item:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.parc-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.parc-topo .num em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--soft);
+}
+
+.parc-rodape .dot {
+  display: inline-block;
+  vertical-align: 1px;
+  width: 7px;
+  height: 7px;
+}
+
+.cartao-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.parc-resumo {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.parc-resumo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.parc-alerta {
+  display: block;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--warn-bg);
+  color: var(--warn-tx);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.parc-alerta:hover {
+  text-decoration: underline;
+}
+
+.parc-mais {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+
+.cartao.cartao-aviso {
+  border-color: var(--warn);
+}
+
+.parc-aviso-texto {
+  margin-bottom: 12px;
+}
+
+.parc-nota {
+  margin-top: 12px;
+}
+
+.botao.perigo {
+  background: var(--bad);
+  border-color: transparent;
+  color: #fff;
+}
+
+.botao.perigo:hover:not(:disabled) {
+  background: var(--bad-tx);
+}
+
+/* detalhe da compra: <dialog> nativo; o fundo escuro e o proprio dialog (sem padding) */
+.detalhe-compra {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.detalhe-compra[open] {
+  animation: surgir 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.detalhe-compra::backdrop {
+  background: rgba(20, 14, 10, 0.55);
+}
+
+.dc-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.dc-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.dc-topo h2 {
+  margin: 6px 0 2px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.dc-topo .dica {
+  overflow-wrap: anywhere;
+}
+
+.dc-alerta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--warn-bg);
+  color: var(--warn-tx);
+  font-size: 13px;
+}
+
+.dc-alerta > div {
+  flex: 1 1 260px;
+}
+
+.dc-alerta p {
+  margin: 4px 0 0;
+}
+
+.dc-numeros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dc-numeros > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+
+.dc-numeros span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dc-numeros strong {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dc-numeros em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.dc-linha {
+  display: flex;
+  gap: 3px;
+}
+
+.dc-seg {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--trilho);
+}
+
+.dc-seg.paga {
+  opacity: 0.55;
+}
+
+.dc-seg.atual {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);
+}
+
+.dc-linha-legenda {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -8px;
+  font-size: 11.5px;
+  color: var(--soft);
+}
+
+.dc-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dc-campo > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dc-campo small {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.dc-feito {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--ok-bg);
+  color: var(--ok-tx);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dc-importadas summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dc-importadas ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+}
+
+.dc-importadas li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 520px) {
+  .dc-corpo {
+    padding: 16px;
+  }
+
+  .dc-importadas li {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+
+  .dc-importadas li .fraco {
+    display: none;
+  }
+}
+
 .empilhado {
   display: flex;
   align-items: flex-end;
@@ -2118,6 +2433,11 @@ code {
 .cat-ia-lista strong {
   font-size: 13.5px;
   overflow-wrap: anywhere;
+}
+
+.cat-ia-lista strong .pill {
+  margin-left: 8px;
+  vertical-align: 1px;
 }
 
 .cat-ia-lista em {

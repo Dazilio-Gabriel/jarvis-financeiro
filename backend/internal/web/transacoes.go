@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/financas"
+	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/importador"
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/util"
 )
 
@@ -202,16 +203,12 @@ func (s *Servidor) criarTransacao(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// sem categoria explicita, tenta as regras
+	// sem categoria explicita, tenta as regras e as lojas conhecidas
 	if loTran.CategoriaID == nil {
-		if laRegr, err := s.dados(r).ListarRegras(r.Context()); err == nil {
-			for _, loRegr := range laRegr {
-				if loRegr.Casa(loTran.Descricao) {
-					lnCate := loRegr.CategoriaID
-					loTran.CategoriaID = &lnCate
-					break
-				}
-			}
+		laRegr, err := s.dados(r).ListarRegras(r.Context())
+		if err == nil {
+			laCate, _ := s.dados(r).ListarCategorias(r.Context())
+			loTran.CategoriaID = importador.NovoCategorizador(laRegr).ComCategorias(laCate).Classificar(loTran.Descricao)
 		}
 	}
 

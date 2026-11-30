@@ -15,6 +15,7 @@ type Filtro struct {
 	Offset       int
 	SemLimite    bool // so para uso interno: traz o periodo inteiro
 	SemCategoria bool // so as que ainda nao tem categoria
+	Parceladas   bool // so as que podem ser parcela (a conferencia fina e a financas.Parcela)
 }
 
 // ResumoCategoria e o total gasto numa categoria dentro do periodo

@@ -208,6 +208,10 @@ func (f *Familia) InserirLote(ctx context.Context, paTran []financas.Transacao) 
 	if len(paTran) == 0 {
 		return 0, 0, nil
 	}
+	loRemo, err := f.hashesRemovidos(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 
 	loTx, err := f.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -229,6 +233,10 @@ func (f *Familia) InserirLote(ctx context.Context, paTran []financas.Transacao) 
 	for _, loTran := range paTran {
 		if loTran.HashExterno == "" {
 			loTran.GerarHash()
+		}
+		if loRemo[loTran.HashExterno] {
+			lnDupl++ // a pessoa apagou esta linha (parcela repetida): reimportar nao traz de volta
+			continue
 		}
 
 		var loCate any
@@ -255,6 +263,59 @@ func (f *Familia) InserirLote(ctx context.Context, paTran []financas.Transacao) 
 		return 0, 0, fmt.Errorf("commit: %w", err)
 	}
 	return lnInse, lnDupl, nil
+}
+
+func (f *Familia) hashesRemovidos(ctx context.Context) (map[string]bool, error) {
+	loRows, err := f.db.QueryContext(ctx, `SELECT hash_externo FROM transacoes_removidas WHERE familia_id = ?`, f.id)
+	if err != nil {
+		return nil, fmt.Errorf("listar removidas: %w", err)
+	}
+	defer loRows.Close()
+	loRemo := map[string]bool{}
+	for loRows.Next() {
+		var lcHash string
+		if err := loRows.Scan(&lcHash); err != nil {
+			return nil, err
+		}
+		loRemo[lcHash] = true
+	}
+	return loRemo, loRows.Err()
+}
+
+// ApagarTransacoes remove lancamentos da familia e guarda o hash de cada um, para a mesma linha
+// nao voltar quando o arquivo for importado de novo. Devolve quantos sairam.
+func (f *Familia) ApagarTransacoes(ctx context.Context, paIDs []int64) (int, error) {
+	loTx, err := f.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("abrir transacao: %w", err)
+	}
+	defer loTx.Rollback()
+
+	lnApag := 0
+	for _, lnID := range paIDs {
+		var lcHash string
+		err := loTx.QueryRowContext(ctx,
+			`SELECT hash_externo FROM transacoes WHERE id = ? AND familia_id = ?`, lnID, f.id).Scan(&lcHash)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue // de outra familia ou ja apagada
+		}
+		if err != nil {
+			return 0, fmt.Errorf("ler transacao %d: %w", lnID, err)
+		}
+		if _, err := loTx.ExecContext(ctx,
+			`INSERT IGNORE INTO transacoes_removidas (familia_id, hash_externo) VALUES (?, ?)`, f.id, lcHash); err != nil {
+			return 0, fmt.Errorf("guardar removida: %w", err)
+		}
+		if _, err := loTx.ExecContext(ctx,
+			`DELETE FROM transacoes WHERE id = ? AND familia_id = ?`, lnID, f.id); err != nil {
+			return 0, fmt.Errorf("apagar transacao %d: %w", lnID, err)
+		}
+		lnApag++
+	}
+	if err := loTx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit: %w", err)
+	}
+	return lnApag, nil
 }
 
 // Inserir grava uma transacao avulsa (lancamento manual)
@@ -414,6 +475,9 @@ func (f *Familia) montarWhere(poFilt financas.Filtro) (string, []any) {
 	}
 	if poFilt.SemCategoria {
 		laCond = append(laCond, "categoria_id IS NULL")
+	}
+	if poFilt.Parceladas {
+		laCond = append(laCond, "(descricao LIKE '%parc%' OR descricao LIKE '% - %/%')")
 	}
 	if poFilt.Pessoa != "" {
 		laCond = append(laCond, "pessoa = ?")

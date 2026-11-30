@@ -8,6 +8,7 @@ import Importar from './paginas/Importar'
 import Categorias from './paginas/Categorias'
 import Chat from './paginas/Chat'
 import Estatisticas from './paginas/Estatisticas'
+import Parceladas from './paginas/Parceladas'
 import Investimentos from './paginas/Investimentos'
 import Entrar from './paginas/Entrar'
 import Familia from './paginas/Familia'
@@ -20,6 +21,7 @@ type Item = { rota: string; icone: string; nome: string; desc: string; grupo: st
 const MENU: Item[] = [
   { rota: '/dashboard', icone: 'painel', nome: 'Dashboard', desc: 'visão do mês', grupo: 'Visão' },
   { rota: '/estatisticas', icone: 'pizza', nome: 'Estatísticas', desc: 'onde e quanto gastei', grupo: 'Visão' },
+  { rota: '/parcelas', icone: 'cartao', nome: 'Parceladas', desc: 'compras parceladas e o que falta', grupo: 'Visão' },
   { rota: '/investimentos', icone: 'tendencia', nome: 'Investimentos', desc: 'euro, dólar e caixinhas', grupo: 'Visão' },
   { rota: '/transacoes', icone: 'lista', nome: 'Transações', desc: 'todos os lançamentos', grupo: 'Lançamentos' },
   { rota: '/importar', icone: 'subir', nome: 'Importar', desc: 'extrato e fatura do banco', grupo: 'Lançamentos' },
@@ -245,6 +247,7 @@ function Logado({ usuario, aoSair }: { usuario: Usuario; aoSair: () => void }) {
               <Route path="/categorias" element={<Categorias />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/estatisticas" element={<Estatisticas />} />
+              <Route path="/parcelas" element={<Parceladas />} />
               <Route path="/investimentos" element={<Investimentos />} />
               <Route path="/familia" element={<Familia />} />
               {usuario.admin && <Route path="/admin" element={<Admin />} />}

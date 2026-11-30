@@ -1,8 +1,19 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { buscarEvolucao, buscarPatrimonio, buscarResumo, buscarTransacoes } from '../api'
+import { buscarEvolucao, buscarParceladas, buscarPatrimonio, buscarResumo, buscarTransacoes } from '../api'
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, SeletorVisao, Vazio } from '../componentes/Base'
-import { fmtBRL, fmtDataCurta, fmtMoeda, limitesMes, linkCategoria, mesAtual, rotuloMes, useBusca } from '../util'
+import { DetalheCompra, ListaCompras } from '../componentes/Parceladas'
+import {
+  fmtBRL,
+  fmtDataCurta,
+  fmtMoeda,
+  limitesMes,
+  linkCategoria,
+  mesAtual,
+  ordenarCompras,
+  rotuloMes,
+  useBusca,
+} from '../util'
 
 export default function Dashboard() {
   // mes do painel e a visao (compra ou fatura) que a pessoa escolheu
@@ -13,6 +24,8 @@ export default function Dashboard() {
   const [ultimas] = useBusca((s) => buscarTransacoes({ limite: 8, de, ate }, s), [mes, visao])
   const [evolucao] = useBusca((s) => buscarEvolucao(s, 6), [visao])
   const [patrimonio] = useBusca((s) => buscarPatrimonio(s))
+  const [parcelas, recarregarParcelas] = useBusca((s) => buscarParceladas(mes, s), [mes])
+  const [aberta, setAberta] = useState<number | null>(null)
 
   if (resumo.fase === 'carregando') {
     return (
@@ -39,6 +52,9 @@ export default function Dashboard() {
   const maiorGasto = Math.max(1, ...r.por_categoria.map((c) => c.total_centavos))
 
   const semDados = r.transacoes === 0
+  const p = parcelas.fase === 'ok' ? parcelas.dados : null
+  const ativas = p ? ordenarCompras(p.compras).filter((c) => c.situacao === 'ativa') : []
+  const compra = p?.compras.find((c) => c.id === aberta)
 
   return (
     <>
@@ -198,6 +214,46 @@ export default function Dashboard() {
             </Cartao>
           </div>
 
+          {p && ativas.length > 0 && (
+            <Cartao
+              titulo="Compras parceladas"
+              indice={5}
+              extra={
+                <NavLink to="/parcelas" className="botao pequeno">
+                  ver todas
+                </NavLink>
+              }
+            >
+              <div className="parc-resumo">
+                <div>
+                  <span className="rotulo fraco">Nesta fatura</span>
+                  <strong className="kpi-valor vermelho">{fmtBRL(p.no_mes_centavos)}</strong>
+                </div>
+                <div>
+                  <span className="rotulo fraco">Ainda falta</span>
+                  <strong className="kpi-valor">{fmtBRL(p.restante_centavos)}</strong>
+                </div>
+                <div>
+                  <span className="rotulo fraco">Compras ativas</span>
+                  <strong className="kpi-valor">{p.ativas}</strong>
+                </div>
+              </div>
+              {p.repetidas > 0 && (
+                <NavLink to="/parcelas" className="parc-alerta">
+                  {p.repetidas === 1
+                    ? '1 compra aparece repetida na fatura e pode estar inflando o gasto — conferir'
+                    : `${p.repetidas} compras aparecem repetidas na fatura e podem estar inflando o gasto — conferir`}
+                </NavLink>
+              )}
+              <ListaCompras compras={ativas.slice(0, 4)} aoAbrir={setAberta} />
+              {ativas.length > 4 && (
+                <NavLink to="/parcelas" className="link parc-mais">
+                  + {ativas.length - 4} {ativas.length - 4 === 1 ? 'compra' : 'compras'} →
+                </NavLink>
+              )}
+            </Cartao>
+          )}
+
           {patrimonio.fase === 'ok' && (
             <Cartao
               titulo="Investimentos"
@@ -242,6 +298,18 @@ export default function Dashboard() {
             </Cartao>
           )}
         </>
+      )}
+
+      {compra && p && (
+        <DetalheCompra
+          compra={compra}
+          mes={p.mes}
+          aoFechar={() => setAberta(null)}
+          aoMudar={() => {
+            recarregarParcelas()
+            recarregar() // a categoria da compra muda os gastos por categoria
+          }}
+        />
       )}
     </>
   )

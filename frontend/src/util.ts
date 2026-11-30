@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CompraParcelada } from './api'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const num = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
 
 export const fmtBRL = (centavos: number) => brl.format(centavos / 100)
+
+const curtoMil = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+const curtoInteiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+/** R$ 1,4 mil / R$ 812: rotulo de grafico com muitas colunas */
+export const fmtCurto = (centavos: number) =>
+  (Math.abs(centavos) >= 100000 ? curtoMil : curtoInteiro).format(centavos / 100)
 export const fmtNum = (centavos: number) => num.format(centavos / 100)
 
 export const fmtData = (iso: string) => {
@@ -30,6 +42,12 @@ export const NOMES_MES = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ]
+
+/** "2026-11" -> "nov/26" */
+export function mesCurto(mes: string) {
+  const [a, m] = mes.split('-')
+  return `${NOMES_MES[Number(m) - 1].slice(0, 3)}/${a.slice(2)}`
+}
 
 export function rotuloMes(iso: string) {
   const [ano, mes] = iso.split('-')
@@ -151,4 +169,15 @@ export function lerValor(texto: string): number | null {
   const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
   const n = Math.round(parseFloat(normal) * 100)
   return Number.isNaN(n) ? null : n
+}
+
+/** Ativas primeiro (a que mais pesa na fatura em cima), depois as que ainda vao comecar e as quitadas. */
+export function ordenarCompras(compras: CompraParcelada[]) {
+  const peso = { ativa: 0, futura: 1, quitada: 2 }
+  return [...compras].sort(
+    (a, b) =>
+      peso[a.situacao] - peso[b.situacao] ||
+      b.no_mes_centavos - a.no_mes_centavos ||
+      b.restante_centavos - a.restante_centavos,
+  )
 }
