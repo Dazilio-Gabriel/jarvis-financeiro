@@ -24,6 +24,7 @@ type transacaoDTO struct {
 	Conta         string `json:"conta"`
 	Pessoa        string `json:"pessoa"`
 	Fonte         string `json:"fonte"`
+	Natureza      string `json:"natureza"` // "", "pagamento" ou "estorno"
 }
 
 func paraDTO(poTran financas.Transacao) transacaoDTO {
@@ -37,6 +38,7 @@ func paraDTO(poTran financas.Transacao) transacaoDTO {
 		Conta:         poTran.Conta,
 		Pessoa:        poTran.Pessoa,
 		Fonte:         poTran.Fonte,
+		Natureza:      poTran.Natureza,
 	}
 }
 
@@ -202,6 +204,7 @@ func (s *Servidor) criarTransacao(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	loTran.Natureza = financas.NaturezaDe(loTran.Descricao, loTran.Tipo, false)
 
 	// sem categoria explicita, tenta as regras e as lojas conhecidas
 	if loTran.CategoriaID == nil {

@@ -48,6 +48,16 @@ func (s *Servidor) comprasParceladas(r *http.Request) ([]financas.CompraParcelad
 	if err != nil {
 		return nil, err
 	}
+	// os estornos dizem quais compras foram canceladas (e param de ser projetadas)
+	laCred, err := s.dados(r).Listar(r.Context(), financas.Filtro{Tipo: financas.Credito, SemLimite: true})
+	if err != nil {
+		return nil, err
+	}
+	for _, loCred := range laCred {
+		if loCred.Natureza == financas.NatEstorno {
+			laTran = append(laTran, loCred)
+		}
+	}
 	return financas.ComprasParceladas(laTran), nil
 }
 
@@ -99,6 +109,8 @@ func (s *Servidor) listarParceladas(w http.ResponseWriter, r *http.Request) {
 		lnNume := loComp.NumeroEm(ldMes)
 		lcSitu := "ativa"
 		switch {
+		case loComp.CanceladaEm(ldMes):
+			lcSitu = "cancelada"
 		case lnNume < 1:
 			lcSitu = "futura"
 		case lnNume > loComp.Total:
@@ -107,7 +119,7 @@ func (s *Servidor) listarParceladas(w http.ResponseWriter, r *http.Request) {
 		if lcSitu == "ativa" {
 			lnAtiv++
 		}
-		if loComp.Copias > 1 && lcSitu != "quitada" {
+		if loComp.Copias > 1 && (lcSitu == "ativa" || lcSitu == "futura") {
 			lnRepe++
 		}
 		if loComp.Termina().After(ldUlti) {
@@ -146,6 +158,7 @@ func (s *Servidor) listarParceladas(w http.ResponseWriter, r *http.Request) {
 			"restante_centavos":    int64(loComp.Restante(ldMes)),
 			"valor_total_centavos": int64(loComp.ValorTotal()),
 			"situacao":             lcSitu,
+			"cancelada":            mesOuVazio(loComp.Cancelada),
 			"parcelas":             laParc,
 		})
 	}
@@ -234,4 +247,47 @@ func (s *Servidor) apagarRepetidas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responderJSON(w, http.StatusOK, map[string]int{"removidas": lnApag})
+}
+
+// fatura: a conta do app do banco para cada cartao no mes (saldo anterior + compras - estornos -
+// pagamentos). O saldo anterior so existe a partir da primeira fatura importada.
+func (s *Servidor) fatura(w http.ResponseWriter, r *http.Request) {
+	ldMes, err := mesDaURL(r)
+	if err != nil {
+		erroJSON(w, http.StatusBadRequest, "mes fora do formato AAAA-MM")
+		return
+	}
+	laFatu, err := s.dadosFatura(r).Faturas(r.Context(), ldMes, time.Now())
+	if err != nil {
+		erroInterno(w, err)
+		return
+	}
+	laDTO := make([]map[string]any, 0, len(laFatu))
+	for _, loFatu := range laFatu {
+		lcSitu := "fechada"
+		switch {
+		case loFatu.Futura:
+			lcSitu = "futura"
+		case ldMes.Equal(financas.FaturaAberta(time.Now())):
+			lcSitu = "aberta"
+		}
+		laDTO = append(laDTO, map[string]any{
+			"conta":                   loFatu.Conta,
+			"saldo_anterior_centavos": int64(loFatu.SaldoAnterior),
+			"compras_centavos":        int64(loFatu.Compras),
+			"estornos_centavos":       int64(loFatu.Estornos),
+			"pagamentos_centavos":     int64(loFatu.Pagamentos),
+			"valor_centavos":          int64(loFatu.Valor()),
+			"desde":                   loFatu.Desde.Format("2006-01"),
+			"situacao":                lcSitu,
+		})
+	}
+	responderJSON(w, http.StatusOK, map[string]any{"mes": ldMes.Format("2006-01"), "cartoes": laDTO})
+}
+
+func mesOuVazio(pdMes time.Time) string {
+	if pdMes.IsZero() {
+		return ""
+	}
+	return pdMes.Format("2006-01")
 }

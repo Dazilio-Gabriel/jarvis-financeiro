@@ -29,7 +29,13 @@ type CompraParcelada struct {
 	Valor           Centavos
 	Copias          int       // >1: a mesma parcela aparece mais de uma vez na mesma fatura
 	Inicio          time.Time // fatura da 1a parcela
+	Cancelada       time.Time // fatura do estorno da compra inteira; zero = nao foi cancelada
 	Parcelas        []ParcelaCompra
+}
+
+// CanceladaEm diz se, na fatura do mes, a compra ja tinha sido estornada
+func (c CompraParcelada) CanceladaEm(pdMes time.Time) bool {
+	return !c.Cancelada.IsZero() && !pdMes.Before(c.Cancelada)
 }
 
 // Termina e a fatura da ultima parcela
@@ -43,10 +49,22 @@ func (c CompraParcelada) NumeroEm(pdMes time.Time) int {
 	return mesesEntre(c.Inicio, pdMes) + 1
 }
 
-// NoMes e quanto a compra pesa na fatura do mes
+// NoMes e quanto a compra pesa na fatura do mes: o valor das linhas que vieram na fatura; mes sem
+// fatura importada, a projecao
 func (c CompraParcelada) NoMes(pdMes time.Time) Centavos {
+	var lnLinh Centavos
+	llTem := false
+	for _, loParc := range c.Parcelas {
+		if loParc.Mes.Equal(pdMes) {
+			lnLinh += loParc.Valor
+			llTem = true
+		}
+	}
+	if llTem {
+		return lnLinh
+	}
 	lnNume := c.NumeroEm(pdMes)
-	if lnNume < 1 || lnNume > c.Total {
+	if lnNume < 1 || lnNume > c.Total || c.CanceladaEm(pdMes) {
 		return 0
 	}
 	return c.Valor * Centavos(c.Copias)
@@ -59,6 +77,9 @@ func (c CompraParcelada) Pagas(pdMes time.Time) int {
 
 // Restante e o que ainda vem nas faturas depois do mes
 func (c CompraParcelada) Restante(pdMes time.Time) Centavos {
+	if c.CanceladaEm(pdMes) {
+		return 0
+	}
 	return c.Valor * Centavos(c.Copias*(c.Total-c.Pagas(pdMes)))
 }
 
@@ -170,6 +191,7 @@ func ComprasParceladas(paTran []Transacao) []CompraParcelada {
 			lnIni = i
 		}
 	}
+	marcarCanceladas(laComp, paTran)
 	sort.SliceStable(laComp, func(i, j int) bool {
 		if !laComp[i].Termina().Equal(laComp[j].Termina()) {
 			return laComp[i].Termina().After(laComp[j].Termina())
@@ -180,6 +202,29 @@ func ComprasParceladas(paTran []Transacao) []CompraParcelada {
 		return laComp[i].ID < laComp[j].ID
 	})
 	return laComp
+}
+
+// marcarCanceladas: estorno da mesma loja com o valor da compra inteira (ou do que faltava) e
+// compra cancelada, e as parcelas dela param de ser projetadas. Estorno de uma parcela so nao conta.
+func marcarCanceladas(paComp []CompraParcelada, paTran []Transacao) {
+	for _, loTran := range paTran {
+		if loTran.Natureza != NatEstorno {
+			continue
+		}
+		lcLoja := LojaDoEstorno(loTran.Descricao)
+		ldMes := loTran.Referencia()
+		for i := range paComp {
+			loComp := &paComp[i]
+			if loComp.Estabelecimento != lcLoja || ldMes.Before(loComp.Inicio) || !loComp.Cancelada.IsZero() {
+				continue
+			}
+			lnFalt := loComp.Valor * Centavos(loComp.Copias*(loComp.Total-loComp.Pagas(ldMes)+1))
+			if pertoValor(loTran.Valor, loComp.ValorTotal()) || pertoValor(loTran.Valor, lnFalt) {
+				loComp.Cancelada = ldMes
+				break
+			}
+		}
+	}
 }
 
 func montarCompra(pcEsta string, pnTota int, pdInic time.Time, paParc []ParcelaCompra) CompraParcelada {
@@ -195,20 +240,14 @@ func montarCompra(pcEsta string, pnTota int, pdInic time.Time, paParc []ParcelaC
 		ID: laParc[0].ID, Estabelecimento: pcEsta, Total: pnTota, Inicio: pdInic, Copias: 1, Parcelas: laParc,
 	}
 	loPorN := map[int]int{}
-	loFreq := map[Centavos]int{}
 	for _, loParc := range laParc {
 		loComp.ID = min(loComp.ID, loParc.ID)
 		loPorN[loParc.Numero]++
 		loComp.Copias = max(loComp.Copias, loPorN[loParc.Numero])
-		loFreq[loParc.Valor]++
 	}
-	// valor da parcela: o que mais aparece (o centavo do arredondamento fica de fora)
-	for lnValo, lnQtde := range loFreq {
-		if lnQtde > loFreq[loComp.Valor] || (lnQtde == loFreq[loComp.Valor] && lnValo > loComp.Valor) {
-			loComp.Valor = lnValo
-		}
-	}
+	// valor da parcela: o da mais recente (o centavo do arredondamento costuma vir na 1a)
 	loUlti := laParc[len(laParc)-1]
+	loComp.Valor = loUlti.Valor
 	loComp.Descricao = SemParcela(loUlti.Descricao)
 	loComp.CategoriaID = loUlti.CategoriaID
 	return loComp

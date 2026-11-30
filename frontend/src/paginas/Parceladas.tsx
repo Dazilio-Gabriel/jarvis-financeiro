@@ -5,7 +5,7 @@ import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, Vazio } fro
 import { DetalheCompra, GraficoProjecao, ListaCompras } from '../componentes/Parceladas'
 import { fmtBRL, mesAtual, ordenarCompras, rotuloMes, useBusca } from '../util'
 
-type Filtro = 'abertas' | 'quitadas' | 'todas'
+type Filtro = 'abertas' | 'quitadas' | 'todas' // quitadas inclui as canceladas
 
 export default function Parceladas() {
   const [mes, setMes] = useState(mesAtual())
@@ -55,16 +55,13 @@ export default function Parceladas() {
   }
 
   const compras = ordenarCompras(d.compras)
-  const visiveis = compras.filter((c) =>
-    filtro === 'todas' ? true : filtro === 'quitadas' ? c.situacao === 'quitada' : c.situacao !== 'quitada',
-  )
-  const repetidas = compras.filter((c) => c.copias > 1 && c.situacao !== 'quitada')
+  const encerrada = (c: (typeof compras)[number]) => c.situacao === 'quitada' || c.situacao === 'cancelada'
+  const visiveis = compras.filter((c) => (filtro === 'todas' ? true : filtro === 'quitadas' ? encerrada(c) : !encerrada(c)))
+  const repetidas = compras.filter((c) => c.copias > 1 && !encerrada(c))
   const proxima = d.projecao[1]?.total_centavos ?? 0
   const compra = d.compras.find((c) => c.id === aberta)
   const contar = (f: Filtro) =>
-    f === 'todas'
-      ? compras.length
-      : compras.filter((c) => (f === 'quitadas' ? c.situacao === 'quitada' : c.situacao !== 'quitada')).length
+    f === 'todas' ? compras.length : compras.filter((c) => (f === 'quitadas' ? encerrada(c) : !encerrada(c))).length
 
   return (
     <>

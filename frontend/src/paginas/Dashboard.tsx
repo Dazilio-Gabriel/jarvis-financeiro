@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { buscarEvolucao, buscarParceladas, buscarPatrimonio, buscarResumo, buscarTransacoes } from '../api'
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, SeletorVisao, Vazio } from '../componentes/Base'
 import { DetalheCompra, ListaCompras } from '../componentes/Parceladas'
+import CartaoFatura from '../componentes/Fatura'
 import {
   fmtBRL,
   fmtDataCurta,
@@ -114,6 +115,8 @@ export default function Dashboard() {
               sufixo=""
             />
           </section>
+
+          <CartaoFatura mes={mes} indice={4} />
 
           <div className="grade">
             <Cartao

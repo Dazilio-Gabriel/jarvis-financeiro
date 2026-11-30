@@ -48,6 +48,9 @@ func (s *Servidor) pendencias(r *http.Request) ([]*pendencia, error) {
 	laPend := []*pendencia{}
 	laMark := []financas.Transacao{}
 	for _, loTran := range laTran {
+		if loTran.Natureza != financas.NatNormal {
+			continue // pagamento de fatura na conta nao e gasto a categorizar
+		}
 		if financas.Marketplace(loTran.Descricao) {
 			laMark = append(laMark, loTran)
 			continue

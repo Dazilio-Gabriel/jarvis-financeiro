@@ -47,6 +47,7 @@ type Transacao struct {
 	Conta       string
 	Pessoa      string
 	Fonte       string // "csv" | "pluggy" | "manual"
+	Natureza    string // NatNormal, NatPagamento ou NatEstorno
 	HashExterno string
 	CriadoEm    time.Time
 }

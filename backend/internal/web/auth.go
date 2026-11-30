@@ -62,6 +62,11 @@ func (s *Servidor) dados(r *http.Request) *armazenamento.Familia {
 	return loFami
 }
 
+// dadosFatura ignora a visao escolhida: conciliar e somar fatura e sempre pelo mes da fatura
+func (s *Servidor) dadosFatura(r *http.Request) *armazenamento.Familia {
+	return s.repo.Familia(usuarioDe(r).FamiliaID)
+}
+
 func hashToken(pcToke string) string {
 	laSoma := sha256.Sum256([]byte(pcToke))
 	return hex.EncodeToString(laSoma[:])

@@ -76,13 +76,27 @@ func (s *Servidor) importar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// fatura de cartao com mes conhecido: o arquivo passa a ser a fatura do mes (concilia com o que
+	// ja estava). Reimportar a fatura aberta nao duplica mais as parcelas.
+	var loConc *financas.Conciliacao
+	if loFont.Detectado == importador.Cartao && llTemM {
+		laExis, err := s.dadosFatura(r).Listar(r.Context(),
+			financas.Filtro{De: ldMesF, Ate: ldMesF.AddDate(0, 1, -1), SemLimite: true})
+		if err != nil {
+			erroInterno(w, err)
+			return
+		}
+		loCalc := financas.ConciliarFatura(laTran, laExis, loFont.Conta())
+		loConc = &loCalc
+	}
+
 	// prever=1 devolve o que ACONTECERIA sem gravar nada — usado na tela de conferencia
 	if r.FormValue("prever") == "1" {
 		laPrev := make([]transacaoDTO, 0, len(laTran))
 		for _, loTran := range laTran {
 			laPrev = append(laPrev, paraDTO(loTran))
 		}
-		responderJSON(w, http.StatusOK, map[string]any{
+		loResp := map[string]any{
 			"previa":        true,
 			"arquivo":       loCabe.Filename,
 			"formato":       string(loFont.Formato),
@@ -97,11 +111,27 @@ func (s *Servidor) importar(w http.ResponseWriter, r *http.Request) {
 			"categorizadas": lnCateg,
 			"erros":         loFont.Erros,
 			"transacoes":    laPrev,
-		})
+		}
+		if loConc != nil {
+			laSobr := make([]transacaoDTO, 0, len(loConc.Sobram))
+			for _, loTran := range loConc.Sobram {
+				laSobr = append(laSobr, paraDTO(loTran))
+			}
+			loResp["conciliacao"] = map[string]any{
+				"iguais": len(loConc.Iguais), "novas": len(loConc.Novas), "sobram": laSobr,
+			}
+		}
+		responderJSON(w, http.StatusOK, loResp)
 		return
 	}
 
-	lnInse, lnDupl, err := s.dados(r).InserirLote(r.Context(), laTran)
+	var lnInse, lnDupl, lnRemo int
+	if loConc != nil {
+		lnInse, err = s.dadosFatura(r).AplicarConciliacao(r.Context(), *loConc)
+		lnDupl, lnRemo = len(loConc.Iguais), len(loConc.Sobram)
+	} else {
+		lnInse, lnDupl, err = s.dados(r).InserirLote(r.Context(), laTran)
+	}
 	if err != nil {
 		erroInterno(w, err)
 		return
@@ -122,7 +152,7 @@ func (s *Servidor) importar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	responderJSON(w, http.StatusOK, map[string]any{
+	loResp := map[string]any{
 		"id":            loImpo.ID,
 		"arquivo":       loImpo.Arquivo,
 		"formato":       string(loFont.Formato),
@@ -137,7 +167,11 @@ func (s *Servidor) importar(w http.ResponseWriter, r *http.Request) {
 		"com_erro":      len(loFont.Erros),
 		"categorizadas": lnCateg,
 		"erros":         loFont.Erros,
-	})
+	}
+	if loConc != nil {
+		loResp["removidas"] = lnRemo // so na fatura conciliada: a tela mostra o que entrou e saiu
+	}
+	responderJSON(w, http.StatusOK, loResp)
 }
 
 func (s *Servidor) listarImportacoes(w http.ResponseWriter, r *http.Request) {
@@ -184,5 +218,37 @@ func (s *Servidor) categorizarImportadas(r *http.Request, paTran []financas.Tran
 	if err != nil {
 		return 0, err
 	}
-	return lnCate + importador.NovoCategorizador(laRegr).ComCategorias(laCate).AplicarEm(paTran), nil
+	lnCate += importador.NovoCategorizador(laRegr).ComCategorias(laCate).AplicarEm(paTran)
+
+	// estorno entra na categoria da compra devolvida, para abater o gasto no lugar certo
+	loPorL := map[string]*int64{}
+	for _, loTran := range append(laExis, paTran...) {
+		if loTran.Tipo == financas.Debito && loTran.CategoriaID != nil {
+			loPorL[financas.NomeEstabelecimento(loTran.Descricao)] = loTran.CategoriaID
+		}
+	}
+	for i := range paTran {
+		if paTran[i].Natureza != financas.NatEstorno || paTran[i].CategoriaID != nil {
+			continue
+		}
+		lcLoja := financas.LojaDoEstorno(paTran[i].Descricao)
+		if _, llTem := loPorL[lcLoja]; !llTem && len(lcLoja) >= 3 {
+			// a compra pode ser de uma fatura anterior e a vista (fora da lista de parceladas)
+			laAcha, err := loDado.Listar(ctx, financas.Filtro{Tipo: financas.Debito, Busca: lcLoja, Limite: 20})
+			if err != nil {
+				return 0, err
+			}
+			for _, loAcha := range laAcha {
+				if loAcha.CategoriaID != nil && financas.NomeEstabelecimento(loAcha.Descricao) == lcLoja {
+					loPorL[lcLoja] = loAcha.CategoriaID
+					break
+				}
+			}
+		}
+		if loCate := loPorL[lcLoja]; loCate != nil {
+			paTran[i].CategoriaID = loCate
+			lnCate++
+		}
+	}
+	return lnCate, nil
 }

@@ -420,3 +420,30 @@ Copie o bloco abaixo, preencha e adicione ao fim deste arquivo:
     categoria, marketplace, lojas conhecidas, regra "MERCADO" sem pegar Mercado Livre, Pix parcelado
     do Nubank; integração no MySQL 8.4 do apagar com reimportação.
 - **Revisão humana:** _(preencher)_
+
+### 2026-11-30 — Fatura igual à do app: conciliação da importação, pagamento e estorno
+- **Quem:** Gabriel Dazilio Fanchiotti · **Ferramenta:** Claude Code (Claude Opus 5.5)
+- **Prompt (literal):**
+  > da uma olhada nas minhas parcelas e tudo mais para ver se esta casando e corretamente, parece que o
+  > parcelado, todas as compras estao 2x
+  > cara, eu queria muito que os valores desse mes batessem com a minha fatura q atualmente esta
+  > 4586,02 em downloads tem todos os meus csvs de 09 para frente
+- **Resultado:**
+  - **Causa do "tudo em dobro":** numa fatura futura o Nubank data cada parcela no dia da compra
+    original; quando a fatura abre, a mesma linha passa para o dia da abertura. Importar a fatura
+    futura e depois a aberta gerava hashes diferentes e todas as parcelas entravam duas vezes.
+  - **Conciliação:** fatura de cartão com mês conhecido não é mais só "insere o que não tem": o
+    arquivo vira a fatura do mês no site. Casa pelo hash e depois por descrição + valor (data
+    diferente); a cópia e a linha que não existe mais saem, as iguais ficam com a categoria e as
+    novas entram. A conferência mostra o que entra e o que sai antes de gravar.
+  - **Natureza do lançamento** (migration 011): "Pagamento recebido" / "Pagamento de fatura" não é
+    renda nem gasto; estorno e crédito no cartão abatem o gasto (e herdam a categoria da compra). Antes,
+    outubro contava R$ 3.710,94 de pagamentos e R$ 4.538,59 de estornos como entrada.
+  - **Fatura do cartão no Dashboard:** sobrou da anterior + compras − estornos − pagamentos, como o
+    app; fatura futura sem saldo anterior. Fechamento no dia 8 (Nubank, vence dia 15).
+  - **Compra cancelada:** estorno da compra inteira (Vivo, 12x de R$ 333,25) para de projetar as
+    parcelas; o mês com fatura importada usa o valor real da linha.
+  - **Conferido com os CSVs reais (set/26 a fev/27), sem banco:** fatura de dez = R$ 4.585,97 (app:
+    R$ 4.586,02; os R$ 0,05 são de antes de setembro), parcelas de dez = R$ 1.366,74 e falta
+    R$ 5.847,22 iguais ao arquivo, 18 repetidas removidas.
+- **Revisão humana:** _(preencher)_

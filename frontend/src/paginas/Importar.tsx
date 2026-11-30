@@ -234,6 +234,12 @@ function Resultado({
   aoFechar: () => void
 }) {
   const previa = fase === 'previa'
+  // fatura de cartao: o arquivo substitui o que o site tinha no mes (na conferencia vem a lista)
+  const conc = res.conciliacao
+    ? { novas: res.conciliacao.novas, iguais: res.conciliacao.iguais, saem: res.conciliacao.sobram.length }
+    : res.removidas !== undefined
+      ? { novas: res.importadas ?? 0, iguais: res.duplicadas ?? 0, saem: res.removidas }
+      : undefined
 
   return (
     <Cartao
@@ -261,16 +267,55 @@ function Resultado({
       }
     >
       <div className="placar">
-        <Placar
-          rotulo={previa ? 'Válidas' : 'Importadas'}
-          valor={previa ? (res.validas ?? 0) : (res.importadas ?? 0)}
-          tom="verde"
-        />
-        {!previa && (
-          <Placar rotulo="Já existiam" valor={res.duplicadas ?? 0} tom="fraco" />
+        {conc ? (
+          <>
+            <Placar rotulo={previa ? 'Novas' : 'Entraram'} valor={previa ? conc.novas : (res.importadas ?? 0)} tom="verde" />
+            <Placar rotulo="Já estavam no site" valor={conc.iguais} tom="fraco" />
+            <Placar
+              rotulo={previa ? 'Vão sair' : 'Saíram'}
+              valor={conc.saem}
+              tom={conc.saem ? 'vermelho' : 'fraco'}
+            />
+          </>
+        ) : (
+          <>
+            <Placar
+              rotulo={previa ? 'Válidas' : 'Importadas'}
+              valor={previa ? (res.validas ?? 0) : (res.importadas ?? 0)}
+              tom="verde"
+            />
+            {!previa && <Placar rotulo="Já existiam" valor={res.duplicadas ?? 0} tom="fraco" />}
+          </>
         )}
         <Placar rotulo="Com erro" valor={res.com_erro} tom={res.com_erro ? 'vermelho' : 'fraco'} />
       </div>
+
+      {conc && res.mes_fatura && (
+        <p className="dica conciliacao-nota">
+          {previa ? 'Ao importar, a' : 'A'} fatura de {rotuloMes(`${res.mes_fatura}-01`)} no site fica igual ao arquivo
+          {conc.saem > 0
+            ? ': sai o que estava em dobro (a mesma compra importada de novo, com outra data) ou não existe mais na fatura.'
+            : '. Nada estava repetido.'}{' '}
+          As categorias que você já deu continuam.
+        </p>
+      )}
+
+      {previa && res.conciliacao && res.conciliacao.sobram.length > 0 && (
+        <div className="tabela-scroll previa">
+          <span className="rotulo fraco">Vão sair do site</span>
+          <table className="tabela">
+            <tbody>
+              {res.conciliacao.sobram.map((t) => (
+                <tr key={t.id}>
+                  <td className="mono">{fmtDataCurta(t.data)}</td>
+                  <td>{t.descricao}</td>
+                  <td className="num mono">{fmtBRL(t.valor_centavos)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {res.erros.length > 0 && (
         <div className="erros">
@@ -299,7 +344,11 @@ function Resultado({
               {res.transacoes.map((t, i) => (
                 <tr key={i} style={{ '--i': i } as React.CSSProperties}>
                   <td className="mono">{fmtDataCurta(t.data)}</td>
-                  <td>{t.descricao}</td>
+                  <td>
+                    {t.descricao}
+                    {t.natureza === 'pagamento' && <span className="pill natureza">pagamento</span>}
+                    {t.natureza === 'estorno' && <span className="pill ok natureza">estorno</span>}
+                  </td>
                   <td className={`num mono ${t.valor_centavos < 0 ? '' : 'verde'}`}>
                     {fmtBRL(t.valor_centavos)}
                   </td>

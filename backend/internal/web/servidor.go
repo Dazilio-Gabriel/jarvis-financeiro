@@ -120,6 +120,7 @@ func (s *Servidor) Rotas() http.Handler {
 	loPriv.HandleFunc("GET /api/resumo", s.resumo)
 	loPriv.HandleFunc("GET /api/evolucao", s.evolucao)
 	loPriv.HandleFunc("GET /api/estatisticas", s.estatisticas)
+	loPriv.HandleFunc("GET /api/fatura", s.fatura)
 	loPriv.HandleFunc("GET /api/parcelas", s.listarParceladas)
 	loPriv.HandleFunc("PUT /api/parcelas/{id}/categoria", s.categorizarParcelada)
 	loPriv.HandleFunc("DELETE /api/parcelas/{id}/repetidas", s.apagarRepetidas)
@@ -139,7 +140,7 @@ func (s *Servidor) Rotas() http.Handler {
 	loProt := s.exigirLogin(loPriv)
 	for _, lcRota := range []string{"/api/auth/eu", "/api/admin/", "/api/familia", "/api/familia/", "/api/categorias", "/api/categorias/",
 		"/api/regras", "/api/regras/", "/api/categorizar/", "/api/transacoes", "/api/transacoes/", "/api/resumo", "/api/evolucao",
-		"/api/estatisticas", "/api/parcelas", "/api/parcelas/", "/api/patrimonio", "/api/ativos", "/api/ativos/", "/api/cambio/", "/api/chat", "/api/importar", "/api/importacoes"} {
+		"/api/estatisticas", "/api/parcelas", "/api/parcelas/", "/api/fatura", "/api/patrimonio", "/api/ativos", "/api/ativos/", "/api/cambio/", "/api/chat", "/api/importar", "/api/importacoes"} {
 		loMux.Handle(lcRota, loProt)
 	}
 

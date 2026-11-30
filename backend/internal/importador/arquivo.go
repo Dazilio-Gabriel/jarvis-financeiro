@@ -193,6 +193,7 @@ func (a *Arquivo) montar(ctx context.Context, paLanc []lancamento) ([]financas.T
 		if a.Detectado == Cartao && !a.mesRef.IsZero() {
 			loTran.MesRef = a.mesRef
 		}
+		loTran.Natureza = financas.NaturezaDe(loTran.Descricao, loTipo, a.Detectado == Cartao)
 		if err := loTran.Validar(); err != nil {
 			a.Erros = append(a.Erros, fmt.Sprintf("linha %d: %v", loLanc.linha, err))
 			continue

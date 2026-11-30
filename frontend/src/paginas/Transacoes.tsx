@@ -177,7 +177,19 @@ export default function Transacoes() {
                     return (
                       <tr key={t.id} style={{ '--i': i } as React.CSSProperties}>
                         <td className="mono">{fmtData(t.data)}</td>
-                        <td>{t.descricao}</td>
+                        <td>
+                          {t.descricao}
+                          {t.natureza === 'pagamento' && (
+                            <span className="pill natureza" title="pagamento da fatura: não conta como gasto nem renda">
+                              pagamento
+                            </span>
+                          )}
+                          {t.natureza === 'estorno' && (
+                            <span className="pill ok natureza" title="estorno: abate o gasto do mês">
+                              estorno
+                            </span>
+                          )}
+                        </td>
                         <td>
                           <span className="cat-celula">
                             <span

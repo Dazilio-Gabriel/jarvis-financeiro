@@ -19,6 +19,7 @@ export type Transacao = {
   conta: string
   pessoa: string
   fonte: string
+  natureza?: '' | 'pagamento' | 'estorno' // pagamento de fatura nao e gasto nem renda; estorno abate gasto
 }
 
 export type ResumoCategoria = {
@@ -73,7 +74,10 @@ export type ResultadoImport = {
   total_linhas: number
   importadas?: number
   duplicadas?: number
+  removidas?: number
   validas?: number
+  /** fatura que ja estava no site: o arquivo vira a fatura do mes (o que sobra sai) */
+  conciliacao?: { iguais: number; novas: number; sobram: Transacao[] }
   com_erro: number
   categorizadas: number
   erros: string[]
@@ -319,7 +323,8 @@ export type CompraParcelada = {
   no_mes_centavos: number
   restante_centavos: number
   valor_total_centavos: number
-  situacao: 'ativa' | 'futura' | 'quitada'
+  situacao: 'ativa' | 'futura' | 'quitada' | 'cancelada'
+  cancelada: string // AAAA-MM do estorno da compra inteira; "" = nao foi cancelada
   parcelas: ParcelaImportada[]
 }
 
@@ -335,6 +340,21 @@ export type Parceladas = {
 
 export const buscarParceladas = (mes: string, sinal?: AbortSignal) =>
   pedir<Parceladas>(`/api/parcelas?mes=${mes}`, { signal: sinal }).then(comCoresDoTema)
+
+/** A fatura de cada cartao no mes, na conta do app do banco. */
+export type FaturaCartao = {
+  conta: string
+  saldo_anterior_centavos: number
+  compras_centavos: number
+  estornos_centavos: number
+  pagamentos_centavos: number
+  valor_centavos: number
+  desde: string // primeira fatura importada
+  situacao: 'fechada' | 'aberta' | 'futura' // futura ainda nao abriu: sem saldo anterior
+}
+
+export const buscarFatura = (mes: string, sinal?: AbortSignal) =>
+  pedir<{ mes: string; cartoes: FaturaCartao[] }>(`/api/fatura?mes=${mes}`, { signal: sinal })
 
 /** Muda a categoria de todas as parcelas da compra (as proximas faturas herdam). */
 export const categorizarCompra = (id: number, categoria_id: number | null) =>

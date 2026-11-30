@@ -173,7 +173,7 @@ export function lerValor(texto: string): number | null {
 
 /** Ativas primeiro (a que mais pesa na fatura em cima), depois as que ainda vao comecar e as quitadas. */
 export function ordenarCompras(compras: CompraParcelada[]) {
-  const peso = { ativa: 0, futura: 1, quitada: 2 }
+  const peso = { ativa: 0, futura: 1, quitada: 2, cancelada: 3 }
   return [...compras].sort(
     (a, b) =>
       peso[a.situacao] - peso[b.situacao] ||

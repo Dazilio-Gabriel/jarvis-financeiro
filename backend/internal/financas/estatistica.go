@@ -144,8 +144,8 @@ func PorEstabelecimento(paTran []Transacao) []Estabelecimento {
 	loIdx := map[string]int{}
 	laEsta := []Estabelecimento{}
 	for _, loTran := range paTran {
-		if loTran.Tipo != Debito {
-			continue
+		if loTran.Tipo != Debito || loTran.Natureza != NatNormal {
+			continue // pagamento de fatura saindo da conta nao e lugar onde se gastou
 		}
 		lcNome := NomeEstabelecimento(loTran.Descricao)
 		lnPos, llExis := loIdx[lcNome]

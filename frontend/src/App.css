@@ -1787,6 +1787,88 @@ code {
   background: var(--bad-tx);
 }
 
+/* fatura do cartao: valor grande a esquerda, a conta do banco linha a linha a direita */
+.cartao-fatura {
+  border-color: var(--brand-borda);
+}
+
+.fatura {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.fatura-valor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+
+.fatura-valor .kpi-valor {
+  font-size: 30px;
+}
+
+.fatura-valor em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.fatura-conta {
+  flex: 1;
+  min-width: 260px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.fatura-conta li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.fatura-conta li > span:first-child {
+  color: var(--muted);
+}
+
+.fatura-conta .fatura-total {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 800;
+}
+
+.fatura-conta .fatura-total > span:first-child {
+  color: var(--ink);
+}
+
+.fatura-nota {
+  margin-top: 14px;
+}
+
+.pill.natureza {
+  margin-left: 8px;
+  height: 19px;
+  font-size: 10.5px;
+  vertical-align: 1px;
+}
+
+.conciliacao-nota {
+  margin-top: 12px;
+}
+
+.dc-alerta.neutro {
+  background: var(--trilho);
+  color: var(--muted);
+}
+
 /* detalhe da compra: <dialog> nativo; o fundo escuro e o proprio dialog (sem padding) */
 .detalhe-compra {
   width: min(560px, calc(100vw - 32px));

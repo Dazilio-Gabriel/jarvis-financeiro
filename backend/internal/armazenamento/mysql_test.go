@@ -484,3 +484,81 @@ func TestIntegracaoApagarParcelaRepetida(t *testing.T) {
 		t.Errorf("sobraram %d parcelas; esperado 1", lnTota)
 	}
 }
+
+// fatura aberta importada de novo com a parcela em outra data: a conciliacao tira a copia, o
+// pagamento nao vira renda, o estorno abate o gasto e a fatura fecha com a conta do banco
+func TestIntegracaoConciliarFaturaENatureza(t *testing.T) {
+	loRepo := abrirTeste(t)
+	loFami := loRepo.Familia(1)
+	ctx := context.Background()
+	ldMarc := time.Date(1999, 3, 1, 0, 0, 0, 0, time.Local)
+	ldAbri := time.Date(1999, 4, 1, 0, 0, 0, 0, time.Local)
+	lcCart := "Teste Cartão"
+	nova := func(pnDia int, pdMes time.Time, pcDesc string, pnValo int64, pcNatu string) financas.Transacao {
+		loTipo := financas.Debito
+		if pnValo > 0 {
+			loTipo = financas.Credito
+		}
+		loTran := financas.Transacao{Data: dia(pnDia), MesRef: pdMes, Descricao: pcDesc, Valor: financas.Centavos(pnValo),
+			Tipo: loTipo, Natureza: pcNatu, Conta: lcCart, Fonte: "teste"}
+		loTran.GerarHash()
+		return loTran
+	}
+
+	// marco: 100 de compra, pagos 90 -> sobram 10 para abril
+	// abril (importada 2x): parcela 50 em dobro, compra 30, estorno 5, pagamento 10
+	if _, _, err := loFami.InserirLote(ctx, []financas.Transacao{
+		nova(2, ldMarc, "LOJA MARCO", -10000, ""),
+		nova(3, ldMarc, "Pagamento recebido", 9000, financas.NatPagamento),
+		nova(20, ldAbri, "LOJA X - Parcela 2/3", -5000, ""), // fatura futura: dia da compra
+		nova(8, ldAbri, "LOJA X - Parcela 2/3", -5000, ""),  // a mesma, ja na fatura aberta
+		nova(9, ldAbri, "MERCADO ABRIL", -3000, ""),
+		nova(10, ldAbri, `Estorno de "MERCADO ABRIL"`, 500, financas.NatEstorno),
+		nova(11, ldAbri, "Pagamento recebido", 1000, financas.NatPagamento),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	laExis, err := loFami.Listar(ctx, financas.Filtro{De: ldAbri, Ate: ldAbri.AddDate(0, 1, -1), SemLimite: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	laArqu := []financas.Transacao{
+		nova(8, ldAbri, "LOJA X - Parcela 2/3", -5000, ""),
+		nova(9, ldAbri, "MERCADO ABRIL", -3000, ""),
+		nova(10, ldAbri, `Estorno de "MERCADO ABRIL"`, 500, financas.NatEstorno),
+		nova(11, ldAbri, "Pagamento recebido", 1000, financas.NatPagamento),
+	}
+	loConc := financas.ConciliarFatura(laArqu, laExis, lcCart)
+	if len(loConc.Sobram) != 1 || len(loConc.Novas) != 0 || len(loConc.Iguais) != 4 {
+		t.Fatalf("conciliacao: %d saem, %d novas, %d iguais", len(loConc.Sobram), len(loConc.Novas), len(loConc.Iguais))
+	}
+	if _, err := loFami.AplicarConciliacao(ctx, loConc); err != nil {
+		t.Fatal(err)
+	}
+
+	loResu, err := loFami.Resumo(ctx, ldAbri, ldAbri.AddDate(0, 1, -1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// gasto: 50 + 30 - 5 de estorno; o pagamento nao e entrada
+	if loResu.Saidas != 7500 || loResu.Entradas != 0 {
+		t.Errorf("abril: saidas %d, entradas %d; esperado 7500 e 0", loResu.Saidas, loResu.Entradas)
+	}
+
+	// abril aberta: 10 que sobraram de marco + 80 de compra - 5 de estorno - 10 pago = 75
+	laFatu, err := loFami.Faturas(ctx, ldAbri, time.Date(1999, 3, 20, 0, 0, 0, 0, time.Local))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, loFatu := range laFatu {
+		if loFatu.Conta != lcCart {
+			continue
+		}
+		if loFatu.SaldoAnterior != 1000 || loFatu.Valor() != 7500 || loFatu.Futura {
+			t.Errorf("fatura de abril = %+v (valor %d); esperado saldo 1000 e valor 7500", loFatu, loFatu.Valor())
+		}
+		return
+	}
+	t.Errorf("fatura do cartao de teste nao apareceu: %+v", laFatu)
+}

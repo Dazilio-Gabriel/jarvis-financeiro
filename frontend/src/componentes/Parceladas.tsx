@@ -12,6 +12,7 @@ import { Pill } from './Base'
 import { fmtBRL, fmtCurto, fmtData, mesCurto, somarMes, useBusca } from '../util'
 
 function situacao(c: CompraParcelada) {
+  if (c.situacao === 'cancelada') return `cancelada · estornada na fatura de ${mesCurto(c.cancelada)}`
   if (c.situacao === 'futura') return `começa na fatura de ${mesCurto(c.inicio)}`
   if (c.situacao === 'quitada') return `${c.total}x · terminou em ${mesCurto(c.termina)}`
   return `parcela ${c.numero} de ${c.total}`
@@ -61,7 +62,7 @@ export function ListaCompras({
                   ? `faltam ${fmtBRL(c.restante_centavos)} · até ${mesCurto(c.termina)}`
                   : c.situacao === 'ativa'
                     ? 'última parcela'
-                    : 'quitada'}
+                    : c.situacao}
               </span>
             </div>
           </button>
@@ -195,7 +196,19 @@ export function DetalheCompra({
           </button>
         </header>
 
-        {c.copias > 1 && (
+        {c.situacao === 'cancelada' && (
+          <div className="dc-alerta neutro">
+            <div>
+              <strong>Compra cancelada</strong>
+              <p>
+                O estorno da compra inteira veio na fatura de {mesCurto(c.cancelada)}: as parcelas que faltavam não
+                entram mais na conta.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {c.copias > 1 && c.situacao !== 'cancelada' && (
           <div className="dc-alerta">
             <div>
               <strong>Aparece {c.copias} vezes em cada fatura</strong>

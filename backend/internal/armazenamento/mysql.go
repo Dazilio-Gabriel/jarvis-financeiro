@@ -222,8 +222,8 @@ func (f *Familia) InserirLote(ctx context.Context, paTran []financas.Transacao) 
 	// prepared statement reaproveitado por todo o lote: o banco compila o SQL uma vez so
 	loStmt, err := loTx.PrepareContext(ctx, `
 		INSERT IGNORE INTO transacoes
-			(familia_id, data, mes_ref, descricao, valor_centavos, tipo, categoria_id, conta, pessoa, fonte, hash_externo)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+			(familia_id, data, mes_ref, descricao, valor_centavos, tipo, natureza, categoria_id, conta, pessoa, fonte, hash_externo)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, 0, fmt.Errorf("preparar insert: %w", err)
 	}
@@ -246,7 +246,7 @@ func (f *Familia) InserirLote(ctx context.Context, paTran []financas.Transacao) 
 
 		loRes, err := loStmt.ExecContext(ctx,
 			f.id, loTran.Data, loTran.Referencia(), loTran.Descricao, int64(loTran.Valor), string(loTran.Tipo),
-			loCate, loTran.Conta, loTran.Pessoa, loTran.Fonte, loTran.HashExterno)
+			loTran.Natureza, loCate, loTran.Conta, loTran.Pessoa, loTran.Fonte, loTran.HashExterno)
 		if err != nil {
 			return 0, 0, fmt.Errorf("inserir transacao %q: %w", loTran.Descricao, err)
 		}
@@ -334,10 +334,10 @@ func (f *Familia) Inserir(ctx context.Context, poTran *financas.Transacao) error
 
 	loRes, err := f.db.ExecContext(ctx, `
 		INSERT INTO transacoes
-			(familia_id, data, mes_ref, descricao, valor_centavos, tipo, categoria_id, conta, pessoa, fonte, hash_externo)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(familia_id, data, mes_ref, descricao, valor_centavos, tipo, natureza, categoria_id, conta, pessoa, fonte, hash_externo)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		f.id, poTran.Data, poTran.Referencia(), poTran.Descricao, int64(poTran.Valor), string(poTran.Tipo),
-		loCate, poTran.Conta, poTran.Pessoa, poTran.Fonte, poTran.HashExterno)
+		poTran.Natureza, loCate, poTran.Conta, poTran.Pessoa, poTran.Fonte, poTran.HashExterno)
 	if err != nil {
 		return fmt.Errorf("inserir transacao: %w", err)
 	}
@@ -349,7 +349,7 @@ func (f *Familia) Inserir(ctx context.Context, poTran *financas.Transacao) error
 func (f *Familia) Listar(ctx context.Context, poFilt financas.Filtro) ([]financas.Transacao, error) {
 	lcSQL, laArgs := f.montarWhere(poFilt)
 
-	lcSQL = `SELECT id, data, mes_ref, descricao, valor_centavos, tipo, categoria_id, conta, pessoa,
+	lcSQL = `SELECT id, data, mes_ref, descricao, valor_centavos, tipo, natureza, categoria_id, conta, pessoa,
 	                fonte, hash_externo, criado_em
 	         FROM transacoes` + lcSQL + ` ORDER BY data DESC, id DESC`
 
@@ -380,7 +380,7 @@ func (f *Familia) Listar(ctx context.Context, poFilt financas.Filtro) ([]financa
 			lcTipo string
 		)
 		err := loRows.Scan(&loTran.ID, &loTran.Data, &loTran.MesRef, &loTran.Descricao, &lnValo, &lcTipo,
-			&lnCate, &lcCont, &lcPess, &loTran.Fonte, &loTran.HashExterno, &loTran.CriadoEm)
+			&loTran.Natureza, &lnCate, &lcCont, &lcPess, &loTran.Fonte, &loTran.HashExterno, &loTran.CriadoEm)
 		if err != nil {
 			return nil, fmt.Errorf("ler transacao: %w", err)
 		}
@@ -514,6 +514,15 @@ func (f *Familia) colunaPeriodo(pdDe, pdAte time.Time) string {
 
 // ============================================================ RESUMO
 
+// gasto do lancamento: compra soma, estorno abate, pagamento de fatura fica de fora (o gasto ja
+// foi a compra; contar o pagamento seria contar duas vezes)
+const (
+	cSqlGasto = `CASE WHEN tipo = 'debito' AND natureza = '' THEN ABS(valor_centavos)
+		WHEN natureza = 'estorno' THEN -ABS(valor_centavos) ELSE 0 END`
+	cSqlGastoT = `CASE WHEN t.tipo = 'debito' AND t.natureza = '' THEN ABS(t.valor_centavos)
+		WHEN t.natureza = 'estorno' THEN -ABS(t.valor_centavos) ELSE 0 END`
+)
+
 func (f *Familia) Resumo(ctx context.Context, pdDe, pdAte time.Time) (financas.Resumo, error) {
 	loResu := financas.Resumo{De: pdDe, Ate: pdAte, PorCategoria: []financas.ResumoCategoria{}}
 	lcColu := f.colunaPeriodo(pdDe, pdAte)
@@ -521,8 +530,8 @@ func (f *Familia) Resumo(ctx context.Context, pdDe, pdAte time.Time) (financas.R
 	// totais: SUM condicional evita duas consultas
 	err := f.db.QueryRowContext(ctx, `
 		SELECT
-			COALESCE(SUM(CASE WHEN tipo = 'credito' THEN valor_centavos ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN tipo = 'debito'  THEN ABS(valor_centavos) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN tipo = 'credito' AND natureza = '' THEN valor_centavos ELSE 0 END), 0),
+			COALESCE(SUM(`+cSqlGasto+`), 0),
 			COUNT(*)
 		FROM transacoes WHERE familia_id = ? AND `+lcColu+` >= ? AND `+lcColu+` <= ?`, f.id, pdDe, pdAte).
 		Scan(&loResu.Entradas, &loResu.Saidas, &loResu.Transacoes)
@@ -536,13 +545,15 @@ func (f *Familia) Resumo(ctx context.Context, pdDe, pdAte time.Time) (financas.R
 		       COALESCE(c.nome, 'Sem categoria'),
 		       COALESCE(c.cor, '#c9c1b9'),
 		       c.orcamento_centavos,
-		       SUM(ABS(t.valor_centavos)),
-		       COUNT(*)
+		       SUM(`+cSqlGastoT+`),
+		       SUM(CASE WHEN t.tipo = 'debito' THEN 1 ELSE 0 END)
 		FROM transacoes t
 		LEFT JOIN categorias c ON c.id = t.categoria_id AND c.familia_id = t.familia_id
-		WHERE t.familia_id = ? AND t.`+lcColu+` >= ? AND t.`+lcColu+` <= ? AND t.tipo = 'debito'
+		WHERE t.familia_id = ? AND t.`+lcColu+` >= ? AND t.`+lcColu+` <= ?
+		  AND ((t.tipo = 'debito' AND t.natureza = '') OR t.natureza = 'estorno')
 		GROUP BY t.categoria_id, c.nome, c.cor, c.orcamento_centavos
-		ORDER BY SUM(ABS(t.valor_centavos)) DESC`, f.id, pdDe, pdAte)
+		HAVING SUM(`+cSqlGastoT+`) > 0
+		ORDER BY SUM(`+cSqlGastoT+`) DESC`, f.id, pdDe, pdAte)
 	if err != nil {
 		return loResu, fmt.Errorf("resumo por categoria: %w", err)
 	}
@@ -580,7 +591,7 @@ func (f *Familia) EvolucaoMensal(ctx context.Context, pnMese int) ([]financas.Re
 	}
 	loRows, err := f.db.QueryContext(ctx, `
 		SELECT DATE_FORMAT(`+lcMes+`, '%m/%Y'),
-		       SUM(CASE WHEN tipo = 'debito' THEN ABS(valor_centavos) ELSE 0 END),
+		       SUM(`+cSqlGasto+`),
 		       COUNT(*)
 		FROM transacoes
 		WHERE familia_id = ? AND `+lcMes+` >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL ? MONTH)
@@ -645,4 +656,119 @@ func (f *Familia) ListarImportacoes(ctx context.Context, pnLimi int) ([]financas
 		laImpo = append(laImpo, loImpo)
 	}
 	return laImpo, loRows.Err()
+}
+
+// ============================================================ FATURA
+
+// AplicarConciliacao deixa a fatura do mes igual ao arquivo, numa transacao so: sai o que sobrou
+// (copia repetida, linha que nao existe mais), as iguais ficam com a categoria e so acertam a
+// origem, e as novas entram. Devolve quantas entraram.
+func (f *Familia) AplicarConciliacao(ctx context.Context, poConc financas.Conciliacao) (int, error) {
+	loTx, err := f.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("abrir transacao: %w", err)
+	}
+	defer loTx.Rollback()
+
+	for _, loSobr := range poConc.Sobram {
+		if _, err := loTx.ExecContext(ctx, `DELETE FROM transacoes WHERE id = ? AND familia_id = ?`, loSobr.ID, f.id); err != nil {
+			return 0, fmt.Errorf("tirar %q: %w", loSobr.Descricao, err)
+		}
+	}
+	for _, loIgua := range poConc.Iguais {
+		var loCate any
+		if loIgua.CategoriaID != nil {
+			loCate = *loIgua.CategoriaID
+		}
+		if _, err := loTx.ExecContext(ctx, `
+			UPDATE transacoes SET conta = ?, mes_ref = ?, natureza = ?, categoria_id = ?
+			WHERE id = ? AND familia_id = ?`,
+			loIgua.Conta, loIgua.Referencia(), loIgua.Natureza, loCate, loIgua.ID, f.id); err != nil {
+			return 0, fmt.Errorf("acertar %q: %w", loIgua.Descricao, err)
+		}
+	}
+	// o arquivo e a verdade aqui: linha que a pessoa tinha apagado e esta na fatura volta
+	lnInse := 0
+	for _, loNova := range poConc.Novas {
+		if loNova.HashExterno == "" {
+			loNova.GerarHash()
+		}
+		var loCate any
+		if loNova.CategoriaID != nil {
+			loCate = *loNova.CategoriaID
+		}
+		loRes, err := loTx.ExecContext(ctx, `
+			INSERT IGNORE INTO transacoes
+				(familia_id, data, mes_ref, descricao, valor_centavos, tipo, natureza, categoria_id, conta, pessoa, fonte, hash_externo)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			f.id, loNova.Data, loNova.Referencia(), loNova.Descricao, int64(loNova.Valor), string(loNova.Tipo),
+			loNova.Natureza, loCate, loNova.Conta, loNova.Pessoa, loNova.Fonte, loNova.HashExterno)
+		if err != nil {
+			return 0, fmt.Errorf("inserir %q: %w", loNova.Descricao, err)
+		}
+		if lnAfet, _ := loRes.RowsAffected(); lnAfet > 0 {
+			lnInse++
+		}
+	}
+	if err := loTx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit: %w", err)
+	}
+	return lnInse, nil
+}
+
+// Fatura e a conta do banco para um cartao num mes: saldo anterior + compras - estornos - pagamentos
+type Fatura struct {
+	Conta         string
+	SaldoAnterior financas.Centavos
+	Compras       financas.Centavos
+	Estornos      financas.Centavos
+	Pagamentos    financas.Centavos
+	Desde         time.Time // primeira fatura importada: antes dela o saldo e desconhecido
+	Futura        bool      // fatura que ainda nao abriu: sem saldo anterior
+}
+
+// Valor e o que o app do banco mostra como valor da fatura
+func (f Fatura) Valor() financas.Centavos {
+	return f.SaldoAnterior + f.Compras - f.Estornos - f.Pagamentos
+}
+
+// Faturas devolve a fatura do mes de cada cartao. Cartao e a conta que recebe "Pagamento recebido"
+// (credito com natureza pagamento) ou que a importacao chamou de "... Cartão".
+func (f *Familia) Faturas(ctx context.Context, pdMes, pdHoje time.Time) ([]Fatura, error) {
+	loRows, err := f.db.QueryContext(ctx, `
+		SELECT conta,
+		       COALESCE(SUM(CASE WHEN mes_ref < ? THEN -valor_centavos ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN mes_ref = ? AND tipo = 'debito' AND natureza = '' THEN -valor_centavos ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN mes_ref = ? AND natureza = 'estorno' THEN valor_centavos ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN mes_ref = ? AND natureza = 'pagamento' THEN valor_centavos ELSE 0 END), 0),
+		       MIN(mes_ref)
+		FROM transacoes
+		WHERE familia_id = ? AND mes_ref <= ? AND conta IN (
+			SELECT DISTINCT conta FROM transacoes
+			WHERE familia_id = ? AND conta <> '' AND
+			      ((tipo = 'credito' AND natureza = 'pagamento') OR conta LIKE '%Cartão%'))
+		GROUP BY conta
+		ORDER BY conta`, pdMes, pdMes, pdMes, pdMes, f.id, pdMes, f.id)
+	if err != nil {
+		return nil, fmt.Errorf("faturas: %w", err)
+	}
+	defer loRows.Close()
+
+	laFatu := []Fatura{}
+	for loRows.Next() {
+		var (
+			loFatu                         Fatura
+			lnSald, lnComp, lnEsto, lnPaga int64
+		)
+		if err := loRows.Scan(&loFatu.Conta, &lnSald, &lnComp, &lnEsto, &lnPaga, &loFatu.Desde); err != nil {
+			return nil, fmt.Errorf("ler fatura: %w", err)
+		}
+		loFatu.SaldoAnterior, loFatu.Compras = financas.Centavos(lnSald), financas.Centavos(lnComp)
+		if loFatu.Futura = pdMes.After(financas.FaturaAberta(pdHoje)); loFatu.Futura {
+			loFatu.SaldoAnterior = 0
+		}
+		loFatu.Estornos, loFatu.Pagamentos = financas.Centavos(lnEsto), financas.Centavos(lnPaga)
+		laFatu = append(laFatu, loFatu)
+	}
+	return laFatu, loRows.Err()
 }
