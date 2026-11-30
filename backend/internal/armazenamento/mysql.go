@@ -770,5 +770,39 @@ func (f *Familia) Faturas(ctx context.Context, pdMes, pdHoje time.Time) ([]Fatur
 		loFatu.Estornos, loFatu.Pagamentos = financas.Centavos(lnEsto), financas.Centavos(lnPaga)
 		laFatu = append(laFatu, loFatu)
 	}
-	return laFatu, loRows.Err()
+	if err := loRows.Err(); err != nil {
+		return nil, err
+	}
+	return JuntarCartoes(laFatu), nil
+}
+
+// JuntarCartoes soma as contas que sao o mesmo cartao ("Nubank" de importacao antiga e "Nubank
+// Cartão"): separadas, o saldo anterior de um mes ficava num nome e as compras no outro.
+func JuntarCartoes(paFatu []Fatura) []Fatura {
+	laJunt := []Fatura{}
+	for _, loFatu := range paFatu {
+		lnPos := -1
+		for i := range laJunt {
+			if financas.MesmoCartao(laJunt[i].Conta, loFatu.Conta) {
+				lnPos = i
+				break
+			}
+		}
+		if lnPos < 0 {
+			laJunt = append(laJunt, loFatu)
+			continue
+		}
+		loJunt := &laJunt[lnPos]
+		if len(loFatu.Conta) > len(loJunt.Conta) {
+			loJunt.Conta = loFatu.Conta // fica o nome completo ("Nubank Cartão")
+		}
+		loJunt.SaldoAnterior += loFatu.SaldoAnterior
+		loJunt.Compras += loFatu.Compras
+		loJunt.Estornos += loFatu.Estornos
+		loJunt.Pagamentos += loFatu.Pagamentos
+		if loFatu.Desde.Before(loJunt.Desde) {
+			loJunt.Desde = loFatu.Desde
+		}
+	}
+	return laJunt
 }

@@ -142,3 +142,61 @@ func TestNoMesUsaOValorDaLinha(t *testing.T) {
 			loComp.NoMes(mes(2026, time.October)), loComp.NoMes(mes(2026, time.December)))
 	}
 }
+
+// o print de novembro: parte da fatura como "Nubank" (conta digitada numa importacao antiga),
+// parte como "Nubank Cartão", com os estornos nos dois
+func TestConciliarFaturaJuntaNubankENubankCartao(t *testing.T) {
+	loEsto := func(pnID int64, pnDia int, pcCont string) Transacao {
+		loTran := Transacao{ID: pnID, Descricao: `Depósito de Confiança de "G2a.Com"`, Valor: 19937, Tipo: Credito,
+			Natureza: NatEstorno, Data: time.Date(2026, 10, pnDia, 0, 0, 0, 0, time.Local),
+			MesRef: mes(2026, time.December), Conta: pcCont, Fonte: "csv"}
+		loTran.GerarHash()
+		return loTran
+	}
+	loBanc := []Transacao{
+		linha(1, "Ifood *Lanche", 4500, 20, "Nubank", "csv"),
+		loEsto(2, 26, "Nubank"),
+		loEsto(3, 27, "Nubank Cartão"), // a mesma, de outra exportacao
+		linha(4, "Compra que nao esta na fatura", 4716, 12, "Nubank Cartão", "csv"),
+		linha(5, "Linha do extrato da conta", 1000, 12, "Nubank Conta", "csv"), // nao e o cartao
+	}
+	loArqu := []Transacao{
+		linha(0, "Ifood *Lanche", 4500, 20, "Nubank Cartão", "csv"),
+		loEsto(0, 26, "Nubank Cartão"),
+	}
+	loConc := ConciliarFatura(loArqu, loBanc, "Nubank Cartão")
+
+	lnSai := map[int64]bool{}
+	for _, loSobr := range loConc.Sobram {
+		lnSai[loSobr.ID] = true
+	}
+	if len(lnSai) != 2 || !lnSai[3] || !lnSai[4] {
+		t.Errorf("saem %v; esperado o estorno repetido (3) e a compra que nao esta na fatura (4)", lnSai)
+	}
+	for _, loIgua := range loConc.Iguais {
+		if loIgua.Conta != "Nubank Cartão" {
+			t.Errorf("%q ficou na conta %q; tudo vira o mesmo cartao", loIgua.Descricao, loIgua.Conta)
+		}
+	}
+	if len(loConc.Iguais) != 2 || len(loConc.Novas) != 0 {
+		t.Errorf("iguais %d, novas %d; esperado 2 e 0", len(loConc.Iguais), len(loConc.Novas))
+	}
+}
+
+func TestMesmoCartao(t *testing.T) {
+	casos := []struct {
+		a, b string
+		espe bool
+	}{
+		{"Nubank", "Nubank Cartão", true},
+		{"", "Nubank Cartão", true},
+		{"nubank cartao", "Nubank Cartão", true},
+		{"Nubank Conta", "Nubank Cartão", false},
+		{"Inter Cartão", "Nubank Cartão", false},
+	}
+	for _, c := range casos {
+		if MesmoCartao(c.a, c.b) != c.espe {
+			t.Errorf("MesmoCartao(%q, %q) = %v", c.a, c.b, !c.espe)
+		}
+	}
+}

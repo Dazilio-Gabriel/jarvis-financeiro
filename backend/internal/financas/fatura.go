@@ -123,7 +123,7 @@ func ConciliarFatura(paArqu, paBanc []Transacao, pcConta string) Conciliacao {
 		}
 		// sai: copia de uma linha do arquivo, ou linha importada deste cartao que o arquivo nao tem.
 		// Lancamento manual e linha de outro cartao no mesmo mes ficam.
-		llDest := loBanc.Conta == pcConta || loBanc.Conta == ""
+		llDest := MesmoCartao(loBanc.Conta, pcConta)
 		llArqu := loBanc.Fonte == "csv" || loBanc.Fonte == "xlsx" || loBanc.Fonte == "ofx"
 		if loNoArq[chaveLinha(loBanc)] || (llDest && llArqu) {
 			loConc.Sobram = append(loConc.Sobram, loBanc)
@@ -145,6 +145,20 @@ func ConciliarFatura(paArqu, paBanc []Transacao, pcConta string) Conciliacao {
 		}
 	}
 	return loConc
+}
+
+// MesmoCartao: "Nubank" (nome digitado numa importacao antiga) e "Nubank Cartão" (o que a
+// importacao da) sao o mesmo cartao; conta vazia e importacao antiga sem nome. "Nubank Conta"
+// (extrato) nao e cartao.
+func MesmoCartao(pcA, pcB string) bool {
+	lcA, lcB := util.NormText(pcA), util.NormText(pcB)
+	if lcA == lcB || lcA == "" || lcB == "" {
+		return true
+	}
+	if strings.HasSuffix(lcA, " CONTA") || strings.HasSuffix(lcB, " CONTA") {
+		return false
+	}
+	return strings.Fields(lcA)[0] == strings.Fields(lcB)[0]
 }
 
 // chaveLinha e a linha sem a data: descricao normalizada, valor e tipo
