@@ -61,6 +61,31 @@ const P: Record<string, ReactNode> = {
       <path d="M8.5 12l2.5 2.5 4.5-5" />
     </>
   ),
+  sino: (
+    <>
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
+    </>
+  ),
+  triangulo: (
+    <>
+      <path d="M12 4l9.5 16h-19L12 4z" />
+      <path d="M12 10v4.5M12 17.5h.01" />
+    </>
+  ),
+  medidor: (
+    <>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="M12 17l4-5.5" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  lupa: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
   sol: (
     <>
       <circle cx="12" cy="12" r="4" />

@@ -12,6 +12,7 @@ type Fala = Turno & {
 
 const SUGESTOES = [
   'Quanto gastei este mês?',
+  'Tem algum alerta este mês?',
   'Quanto gastei com mercado em setembro?',
   'Estourei o orçamento de alguma categoria no mês passado?',
   'Compare setembro com agosto',

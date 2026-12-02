@@ -4,6 +4,7 @@ import { buscarEvolucao, buscarParceladas, buscarPatrimonio, buscarResumo, busca
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, SeletorVisao, Vazio } from '../componentes/Base'
 import { DetalheCompra, ListaCompras } from '../componentes/Parceladas'
 import CartaoFatura from '../componentes/Fatura'
+import { CartaoAlertas } from '../componentes/Alertas'
 import {
   fmtBRL,
   fmtDataCurta,
@@ -115,6 +116,8 @@ export default function Dashboard() {
               sufixo=""
             />
           </section>
+
+          <CartaoAlertas mes={mes} visao={visao} indice={4} />
 
           <CartaoFatura mes={mes} indice={4} />
 

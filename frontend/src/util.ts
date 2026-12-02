@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CompraParcelada } from './api'
+import type { Alerta, CompraParcelada } from './api'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const num = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
@@ -169,6 +169,15 @@ export function lerValor(texto: string): number | null {
   const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
   const n = Math.round(parseFloat(normal) * 100)
   return Number.isNaN(n) ? null : n
+}
+
+/** "1 alerta" / "3 alertas, 2 graves": o texto do sino e do cabecalho do cartao. */
+export function resumoAlertas(alertas: Pick<Alerta, 'gravidade'>[]) {
+  if (alertas.length === 0) return 'nenhum alerta'
+  const graves = alertas.filter((a) => a.gravidade === 'alta').length
+  const total = alertas.length === 1 ? '1 alerta' : `${alertas.length} alertas`
+  if (graves === 0) return total
+  return `${total}, ${graves === 1 ? '1 grave' : `${graves} graves`}`
 }
 
 /** Ativas primeiro (a que mais pesa na fatura em cima), depois as que ainda vao comecar e as quitadas. */

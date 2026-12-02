@@ -295,6 +295,26 @@ export type Estatisticas = {
 export const buscarEstatisticas = (mes: string, sinal?: AbortSignal) =>
   pedir<Estatisticas>(`/api/estatisticas?mes=${mes}`, { signal: sinal }).then(comCoresDoTema)
 
+export type TipoAlerta = 'orcamento_estourado' | 'orcamento_perto' | 'categoria_acima_do_normal' | 'compra_atipica'
+
+/** Aviso do mes, calculado no servidor por regra fixa (sem IA). valor e o gasto que disparou;
+ *  referencia, aquilo com que foi comparado (meta, media dos meses anteriores ou mediana). */
+export type Alerta = {
+  tipo: TipoAlerta
+  gravidade: 'alta' | 'media'
+  categoria_id: number | null
+  categoria: string
+  titulo: string
+  texto: string
+  valor_centavos: number
+  referencia_centavos: number
+  descricao?: string // so na compra atipica
+  data?: string
+}
+
+export const buscarAlertas = (mes: string, sinal?: AbortSignal) =>
+  pedir<{ mes: string; alertas: Alerta[] }>(`/api/alertas?mes=${mes}`, { signal: sinal })
+
 /** Uma linha de fatura de uma compra parcelada. */
 export type ParcelaImportada = {
   id: number

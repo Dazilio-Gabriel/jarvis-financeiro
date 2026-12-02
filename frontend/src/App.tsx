@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { buscarEu, buscarSaude, sair, type Usuario } from './api'
 import Icone from './componentes/Icone'
+import { SinoAlertas } from './componentes/Alertas'
 import Dashboard from './paginas/Dashboard'
 import Transacoes from './paginas/Transacoes'
 import Importar from './paginas/Importar'
@@ -206,6 +207,7 @@ function Logado({ usuario, aoSair }: { usuario: Usuario; aoSair: () => void }) {
             <b>{atual?.nome ?? 'Página não encontrada'}</b>
           </div>
           <div className="acoes-topo">
+            <SinoAlertas />
             <button
               className="btn-icone"
               onClick={trocar}

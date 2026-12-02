@@ -179,6 +179,9 @@ func TestExecutarFerramentas(t *testing.T) {
 		{"comparar", "comparar_meses", `{"mes_a":"2026-09","mes_b":"2026-08"}`, `"mes_antes":"2026-08"`},
 		{"comparar igual", "comparar_meses", `{"mes_a":"2026-08","mes_b":"2026-09"}`, `"variacao_total":"sem variação"`},
 		{"estabelecimento", "gasto_por_estabelecimento", `{"mes":"2026-09","busca":"ignore"}`, `"total":"R$ 45,90"`},
+		{"alertas", "alertas_do_mes", `{"mes":"2026-09"}`, `"tipo":"orcamento_estourado"`},
+		{"alertas com o valor pronto", "alertas_do_mes", `{"mes":"2026-09"}`, `R$ 600,00 de R$ 500,00 (120% da meta): R$ 100,00 acima.`},
+		{"alertas mes invalido", "alertas_do_mes", `{"mes":"este"}`, `"erro"`},
 		{"desconhecida", "apagar_tudo", `{}`, `ferramenta desconhecida`},
 		{"json quebrado", "listar_categorias", `{`, `argumentos invalidos`},
 	}
@@ -202,6 +205,30 @@ func TestExecutarFerramentas(t *testing.T) {
 	}
 	if loFont.filtro.Limite != 20 {
 		t.Errorf("limite = %d, esperado 20", loFont.filtro.Limite)
+	}
+}
+
+func TestAlertasDoMesSemAlertaDizQueNaoTem(t *testing.T) {
+	loFont := novaFonte()
+	loFont.resumo.PorCategoria[0].Total = 10000 // 20% da meta: nada a avisar
+	lcSaid := executar(context.Background(), loFont, "alertas_do_mes", `{"mes":"2026-09"}`)
+	// sem a observacao o modelo recebe lista vazia e tende a inventar um alerta para preencher
+	if !strings.Contains(lcSaid, `"quantidade":0`) || !strings.Contains(lcSaid, "nenhum alerta") {
+		t.Errorf("saida = %s", lcSaid)
+	}
+}
+
+// ferramenta declarada ao modelo e esquecida no switch do executar so falharia em producao
+func TestTodaFerramentaDeclaradaTemExecucao(t *testing.T) {
+	loFont := novaFonte()
+	for _, loFerr := range Ferramentas() {
+		lcNome := loFerr.Function.Name
+		if lcNome == cFerrMudar {
+			continue // essa passa pelo propor, que so monta a proposta
+		}
+		if lcSaid := executar(context.Background(), loFont, lcNome, `{}`); strings.Contains(lcSaid, "ferramenta desconhecida") {
+			t.Errorf("%s esta na lista e nao no executar", lcNome)
+		}
 	}
 }
 

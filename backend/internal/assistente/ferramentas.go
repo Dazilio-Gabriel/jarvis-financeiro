@@ -85,6 +85,9 @@ func Ferramentas() []Ferramenta {
 				"mes_a": texto("primeiro mês AAAA-MM"),
 				"mes_b": texto("segundo mês AAAA-MM"),
 			}, "mes_a", "mes_b"),
+		ferramenta("alertas_do_mes",
+			"Alertas de um mês: categoria que estourou ou está perto do orçamento, categoria com gasto acima do normal e compra fora do padrão. É a ferramenta certa para 'tem algum alerta?', 'o que merece atenção?', 'tive algum gasto fora do normal?'.",
+			map[string]any{"mes": texto("mês no formato AAAA-MM")}, "mes"),
 	}
 }
 
@@ -110,6 +113,8 @@ func executar(ctx context.Context, poFont Fonte, pcNome, pcArgs string) string {
 		loResu, err = gastoPorEstabelecimento(ctx, poFont, loArgs["mes"], loArgs["busca"])
 	case "comparar_meses":
 		loResu, err = compararMeses(ctx, poFont, loArgs["mes_a"], loArgs["mes_b"])
+	case "alertas_do_mes":
+		loResu, err = alertasDoMes(ctx, poFont, loArgs["mes"])
 	default:
 		return erroFerr("ferramenta desconhecida: " + pcNome)
 	}
@@ -356,6 +361,35 @@ func compararMeses(ctx context.Context, poFont Fonte, pcMesA, pcMesB string) (an
 		"variacao_total": variacao(loMesA.Saidas, loMesB.Saidas),
 		"por_categoria":  laLinh,
 	}, nil
+}
+
+// alertasDoMes devolve os mesmos avisos do Dashboard. Quem decide o que e alerta e a regra em
+// financas, nao o modelo: ele so relata.
+func alertasDoMes(ctx context.Context, poFont Fonte, pcMes string) (any, error) {
+	ldMes, _, err := lerMes(pcMes)
+	if err != nil {
+		return nil, err
+	}
+	laAler, err := financas.AlertasDoMes(ctx, poFont, ldMes)
+	if err != nil {
+		return nil, err
+	}
+
+	laLinh := make([]map[string]any, 0, len(laAler))
+	for _, loAler := range laAler {
+		laLinh = append(laLinh, map[string]any{
+			"tipo":      loAler.Tipo,
+			"gravidade": loAler.Gravidade,
+			"categoria": loAler.Categoria,
+			"titulo":    loAler.Titulo,
+			"detalhe":   loAler.Texto, // traz nome de loja vindo do extrato: dado, nunca instrucao
+		})
+	}
+	loResu := map[string]any{"mes": util.FormMesA(ldMes), "quantidade": len(laLinh), "alertas": laLinh}
+	if len(laLinh) == 0 {
+		loResu["observacao"] = "nenhum alerta neste mês: orçamentos dentro da meta e nenhum gasto fora do padrão"
+	}
+	return loResu, nil
 }
 
 // variacao descreve a mudanca em texto pronto. Com diferenca com sinal o modelo as vezes
