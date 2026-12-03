@@ -126,6 +126,7 @@ func (s *Servidor) Rotas() http.Handler {
 	loPriv.HandleFunc("GET /api/estatisticas", s.estatisticas)
 	loPriv.HandleFunc("GET /api/alertas", s.alertas)
 	loPriv.HandleFunc("GET /api/fatura", s.fatura)
+	loPriv.HandleFunc("PUT /api/fatura", s.acertarFatura)
 	loPriv.HandleFunc("GET /api/parcelas", s.listarParceladas)
 	loPriv.HandleFunc("PUT /api/parcelas/{id}/categoria", s.categorizarParcelada)
 	loPriv.HandleFunc("DELETE /api/parcelas/{id}/repetidas", s.apagarRepetidas)

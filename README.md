@@ -32,7 +32,7 @@ O que o edital pede e onde cada item está:
 |---|---|
 | Aplicação completa, backend e frontend | `backend/`, `frontend/`, [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
 | Componente de IA com LLM via API e tool calling | [`backend/internal/assistente`](backend/internal/assistente), tela `/chat` |
-| Testes automatizados | 138 testes em Go (9 de integração com MySQL 8.4) e 14 no frontend, na [CI](.github/workflows/ci.yml) |
+| Testes automatizados | 144 testes em Go (10 de integração com MySQL 8.4) e 16 no frontend, na [CI](.github/workflows/ci.yml) |
 | Eval do componente de IA | [`backend/cmd/eval`](backend/cmd/eval), [`backend/eval/casos.json`](backend/eval/casos.json), relatórios em [docs/eval/](docs/eval/) |
 | Deploy em nuvem gratuita com URL pública | Render + TiDB Cloud: [docs/NUVEM.md](docs/NUVEM.md) |
 | IA responsável (LGPD, segurança, viés, custo) | [docs/IA-RESPONSAVEL.md](docs/IA-RESPONSAVEL.md), [docs/SEGURANCA.md](docs/SEGURANCA.md) |
@@ -61,7 +61,7 @@ Não precisa instalar nada nem ter um extrato em mãos:
 
 | Rota | O que faz |
 |---|---|
-| `/dashboard` | totais do mês, **alertas**, fatura do cartão, gasto por categoria com orçamento, compras parceladas, investimentos, evolução mensal |
+| `/dashboard` | totais do mês, **valor exato da fatura do cartão** (o que falta pagar, com o período de compras e o vencimento), **alertas**, gasto por categoria com orçamento, compras parceladas, investimentos, evolução mensal |
 | `/estatisticas` | por mês: rosca por categoria, onde mais gastou, comparação com o mês anterior, ticket médio, evolução de 6 meses |
 | `/parcelas` | compras parceladas: quanto levam de cada fatura, o que falta, linha do tempo de cada compra |
 | `/investimentos` | caixinhas com meta e rendimento pelo CDI, contas em euro e dólar com câmbio ao vivo, patrimônio |
@@ -186,7 +186,8 @@ inteiros** (`valor_centavos`), nunca formatado: quem formata é o frontend.
 | GET | `/api/saude` | status do servidor e do banco (pública) |
 | GET | `/api/resumo` · `/api/evolucao` · `/api/estatisticas` | totais, gasto por categoria e evolução |
 | GET | `/api/alertas` | alertas do mês (`?mes=AAAA-MM`) |
-| GET | `/api/fatura` · `/api/parcelas` | fatura de cada cartão e compras parceladas do mês |
+| GET | `/api/fatura` · `/api/parcelas` | fatura de cada cartão (valor, período de compras, vencimento) e compras parceladas do mês |
+| PUT | `/api/fatura` | acerta a fatura com o valor que aparece no app do banco (`conta`, `mes`, `valor_centavos`); o site guarda a diferença |
 | GET · POST | `/api/transacoes` | lista com filtro; lançamento manual |
 | PUT | `/api/transacoes/{id}/categoria` | troca a categoria |
 | GET · POST | `/api/categorias` · `/api/regras` | categorias, metas e regras de categorização |

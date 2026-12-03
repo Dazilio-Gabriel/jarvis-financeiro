@@ -513,3 +513,38 @@ Copie o bloco abaixo, preencha e adicione ao fim deste arquivo:
   (`docs/IMPACTO.md`). **Conferir antes de entregar.**
 - **Revisão humana:** _(preencher: ler `docs/IMPACTO.md` e `docs/IA-RESPONSAVEL.md`, assistir ao
   vídeo, conferir os integrantes do grupo em `docs/entregas/C3-mvp.md`)_
+
+### 2026-12-03 — Fatura que não batia: limpeza da base, valor exato e período de 08 a 08
+- **Quem:** Gabriel Dazilio Fanchiotti · **Ferramenta:** Claude Code (modelo Claude Fable 5.2)
+- **Prompts (literais; a credencial do banco, que veio junto no segundo, foi omitida):**
+  > uma duvida
+  > tu consegue limpar o banco de dados para eu importar novamente para la os csvs
+  > pq os valores realmente nao estao batendo cara
+  > [...] acho q ele nao atualiza qnd eu pago a fatura antes
+
+  > limpe e vou te mandar jaja o csv de setembro ate hj
+  > lembra da parada da minha fatura ser do dia 08 ate o outro dia 08 do mes
+  > quero q adicione um caixinha com o valor exato da minha fatura
+  > consegue ajustsar isso e limpar o banco do gabriel la no mysql?
+  > da uma olhada no downloads tem do mes 09 ate o mes 02/27
+- **Diagnóstico antes de apagar:** o assistente passou os seis CSVs (setembro/26 a fevereiro/27)
+  pelo importador do site, sem banco, e comparou com o banco de produção em modo leitura. A
+  suspeita do autor (pagamento antecipado) não era a causa: os pagamentos estavam lá. A causa era
+  novembro, gravado em parte como "Nubank" e em parte como "Nubank Cartão" numa importação de
+  30/10, com os dois estornos em dobro e compras repetidas. Isso deixava a fatura de novembro, e o
+  saldo levado para dezembro, R$ 159,19 abaixo do certo.
+- **O que foi feito no banco de produção, com a credencial que o autor forneceu:** cópia de
+  segurança de tudo da família em arquivos locais fora do git; apagados só os lançamentos, o
+  histórico de importação e a lista de linhas removidas da família do autor (categorias, metas,
+  regras, investimentos, usuários e as outras famílias não foram tocados); os seis CSVs
+  reimportados **pela API do próprio site**, com uma sessão temporária do autor criada e apagada
+  em seguida, para valerem as mesmas regras de quem importa pela tela; e as categorias escolhidas
+  à mão devolvidas a partir do backup (5 de 362 precisaram; as outras a importação já acertou
+  pelas regras).
+- **Resultado no código:** `financas.PeriodoFatura` (do dia 8 do mês anterior ao dia 7);
+  `/api/fatura` passa a devolver o período, o fechamento, o vencimento e a fatura aberta;
+  caixa "Fatura do cartão" no topo do Dashboard com o valor que falta pagar; na visão por fatura o
+  Dashboard abre na fatura aberta e o cabeçalho diz o período; migration 013 e `PUT /api/fatura`
+  para acertar a diferença com o valor do app (saldo de antes da primeira fatura importada).
+- **Limite que continua:** o site só sabe de um pagamento quando o CSV novo é importado.
+- **Revisão humana:** _(preencher: conferir o valor da fatura de dezembro com o app)_

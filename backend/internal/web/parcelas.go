@@ -262,27 +262,7 @@ func (s *Servidor) fatura(w http.ResponseWriter, r *http.Request) {
 		erroInterno(w, err)
 		return
 	}
-	laDTO := make([]map[string]any, 0, len(laFatu))
-	for _, loFatu := range laFatu {
-		lcSitu := "fechada"
-		switch {
-		case loFatu.Futura:
-			lcSitu = "futura"
-		case ldMes.Equal(financas.FaturaAberta(time.Now())):
-			lcSitu = "aberta"
-		}
-		laDTO = append(laDTO, map[string]any{
-			"conta":                   loFatu.Conta,
-			"saldo_anterior_centavos": int64(loFatu.SaldoAnterior),
-			"compras_centavos":        int64(loFatu.Compras),
-			"estornos_centavos":       int64(loFatu.Estornos),
-			"pagamentos_centavos":     int64(loFatu.Pagamentos),
-			"valor_centavos":          int64(loFatu.Valor()),
-			"desde":                   loFatu.Desde.Format("2006-01"),
-			"situacao":                lcSitu,
-		})
-	}
-	responderJSON(w, http.StatusOK, map[string]any{"mes": ldMes.Format("2006-01"), "cartoes": laDTO})
+	responderJSON(w, http.StatusOK, faturasDTO(ldMes, time.Now(), laFatu))
 }
 
 func mesOuVazio(pdMes time.Time) string {

@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { buscarEvolucao, buscarParceladas, buscarPatrimonio, buscarResumo, buscarTransacoes } from '../api'
+import {
+  buscarEvolucao,
+  buscarFatura,
+  buscarParceladas,
+  buscarPatrimonio,
+  buscarResumo,
+  buscarTransacoes,
+  visaoMes,
+} from '../api'
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, SeletorVisao, Vazio } from '../componentes/Base'
 import { DetalheCompra, ListaCompras } from '../componentes/Parceladas'
-import CartaoFatura from '../componentes/Fatura'
+import CartaoFatura, { KpiFatura } from '../componentes/Fatura'
 import { CartaoAlertas } from '../componentes/Alertas'
 import {
   fmtBRL,
@@ -12,15 +20,19 @@ import {
   limitesMes,
   linkCategoria,
   mesAtual,
+  mesFaturaAberta,
   ordenarCompras,
+  periodoFatura,
   rotuloMes,
   useBusca,
 } from '../util'
 
 export default function Dashboard() {
-  // mes do painel e a visao (compra ou fatura) que a pessoa escolheu
-  const [mes, setMes] = useState(mesAtual())
-  const [visao, setVisao] = useState('')
+  // mes do painel e a visao (compra ou fatura) que a pessoa escolheu. Quem acompanha pela fatura
+  // comeca na fatura aberta: do dia 8 em diante ela ja e a do mes seguinte, como no app do banco.
+  const [mes, setMes] = useState(() => (visaoMes() === 'fatura' ? mesFaturaAberta() : mesAtual()))
+  const [visao, setVisao] = useState<string>(visaoMes)
+  const [fatura, recarregarFatura] = useBusca((s) => buscarFatura(mes, s), [mes])
   const { de, ate } = limitesMes(mes)
   const [resumo, recarregar] = useBusca((s) => buscarResumo(s, de, ate), [mes, visao])
   const [ultimas] = useBusca((s) => buscarTransacoes({ limite: 8, de, ate }, s), [mes, visao])
@@ -53,6 +65,9 @@ export default function Dashboard() {
   ).length
   const maiorGasto = Math.max(1, ...r.por_categoria.map((c) => c.total_centavos))
   const categorias = r.por_categoria.length === 1 ? '1 categoria' : `${r.por_categoria.length} categorias`
+  const f = fatura.fase === 'ok' ? fatura.dados : null
+  // na visao por fatura, "dezembro" nao e o mes do calendario: e o que foi comprado de 08/11 a 07/12
+  const periodo = visao === 'fatura' && f && f.cartoes.length > 0 ? ` · compras de ${periodoFatura(f)}` : ''
 
   const semDados = r.transacoes === 0
   const p = parcelas.fase === 'ok' ? parcelas.dados : null
@@ -75,7 +90,7 @@ export default function Dashboard() {
         sub={
           semDados
             ? 'importe o CSV do banco para começar'
-            : `${r.transacoes} ${r.transacoes === 1 ? 'lançamento' : 'lançamentos'} em ${categorias}`
+            : `${r.transacoes} ${r.transacoes === 1 ? 'lançamento' : 'lançamentos'} em ${categorias}${periodo}`
         }
         acao={
           <>
@@ -100,6 +115,7 @@ export default function Dashboard() {
       ) : (
         <>
           <section className="kpis">
+            {f && <KpiFatura fatura={f} indice={0} />}
             <Kpi rotulo="Entradas" centavos={r.entradas_centavos} cor="verde" indice={0} />
             <Kpi rotulo="Saídas" centavos={r.saidas_centavos} cor="vermelho" indice={1} />
             <Kpi
@@ -120,7 +136,7 @@ export default function Dashboard() {
 
           <CartaoAlertas mes={mes} visao={visao} indice={4} />
 
-          <CartaoFatura mes={mes} indice={4} />
+          {f && <CartaoFatura fatura={f} aoAcertar={recarregarFatura} indice={4} />}
 
           <div className="grade">
             <Cartao

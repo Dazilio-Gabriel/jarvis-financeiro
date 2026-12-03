@@ -7,8 +7,10 @@ foi**.
 
 ## Resumo honesto
 
-- **O piloto com 5 a 10 famílias, previsto para novembro, não aconteceu.** O uso real até
-  03/12/2026 é de uma família, a do mantenedor, desde 30/10/2026, com faturas reais de cartão.
+- **O piloto com 5 a 10 famílias, previsto para novembro, não aconteceu.** Em 03/12/2026 o banco de
+  produção tem três contas: a do mantenedor, uma de teste e a de uma segunda pessoa, que criou a
+  conta em 30/10, importou 24 lançamentos e acessou pela última vez em 04/11. O uso contínuo, com faturas reais de
+  cartão desde 30/10/2026, é de uma família só, a do mantenedor.
 - **O que foi medido** é o que não depende do piloto: qualidade do assistente (eval), tempo de
   resposta e cobertura da categorização automática numa fatura real.
 - **O que não foi medido**: usabilidade (SUS), percepção de controle antes e depois, assinaturas
@@ -45,7 +47,7 @@ ferramenta **organiza e avisa**, e não ensina a investir.
 
 | # | Indicador | Meta | Resultado | Situação |
 |---|---|---|---|---|
-| I1 | Famílias participantes do piloto | 5 a 10 | 1 família em uso real (a do mantenedor), sem piloto estruturado | ❌ meta não atingida |
+| I1 | Famílias participantes do piloto | 5 a 10 | 1 família em uso contínuo (a do mantenedor); uma segunda experimentou por 5 dias; sem piloto estruturado | ❌ meta não atingida |
 | I2 | Cobertura da categorização automática (regras + IA) | ≥ 85% | 79,5% na primeira passada sobre faturas reais (66 de 83 compras, em 30/10/2026); as outras 17 viraram pergunta ao usuário | 🟨 medido uma vez, abaixo da meta |
 | I3 | Taxa de correção manual de categoria | ≤ 15% | não medido: o sistema não registra quando a categoria foi trocada à mão | ❌ falta instrumentar |
 | I4 | Exatidão das respostas numéricas do assistente | ≥ 90% | 100% na execução final do eval v2 (27 de 27); 96% na primeira (25 de 26) | ✅ acima da meta, em base sintética |
@@ -102,6 +104,14 @@ data, em [USO-DE-IA.md](USO-DE-IA.md).
   real.
 - **Loja que vende de tudo.** Compras no Mercado Livre caíam em "Mercado". Hoje cada compra em
   marketplace é perguntada.
+- **"Os valores não estão batendo."** Em 03/12 o usuário reclamou que a fatura do site não era a
+  do aplicativo, e desconfiou dos pagamentos antecipados. Eram duas coisas. Uma importação antiga
+  tinha gravado parte de novembro com outro nome de cartão, com estornos em dobro, e isso
+  contaminava o saldo levado para dezembro. E o número em destaque na tela era "você gastou", que
+  não cai quando a fatura é paga. A base foi limpa e reimportada, e o Dashboard passou a mostrar
+  no topo o valor exato da fatura, com o período de compras (do dia 8 ao dia 7) e um campo para
+  acertar com o valor do aplicativo. O defeito mostra o limite de uma ferramenta que depende de
+  importação manual: ela só sabe do pagamento quando alguém traz o arquivo novo.
 - **O que o usuário pediu em seguida:** ver as compras parceladas e quanto ainda falta pagar, e
   ver o mês pela data da compra ou pela fatura. Os dois pedidos são sobre o cartão de crédito, o
   mesmo ponto que os dados da PEIC apontam como origem da dívida.
@@ -132,6 +142,8 @@ conta digital fica de fora.
 
 - **Uma família, e é a de quem desenvolveu.** O usuário conhece o sistema, tolera defeitos e
   conserta o que incomoda. Nada daqui se generaliza.
+- **A única pessoa de fora parou em cinco dias, e não se sabe por quê.** É o dado mais próximo do
+  indicador I10 que existe, aponta na direção contrária da meta e não foi investigado.
 - **Sem medida antes e depois e sem grupo de comparação.** Mesmo com mais famílias, o desenho
   previsto mede percepção, não endividamento.
 - **Eval em base sintética.** Descrições de extrato reais são mais sujas do que as geradas. O

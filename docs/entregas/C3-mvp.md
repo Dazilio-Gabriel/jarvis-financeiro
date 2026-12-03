@@ -32,7 +32,7 @@ Itens do plano (relatório C1, seção 5.1):
 | F5 | Lançamento manual e meta mensal por categoria | Pronto | `POST /api/transacoes`, `/categorias` |
 | F6 | Chat em português via LLM com tool calling | Pronto na C2; hoje com 8 ferramentas (seção 4.1) | `backend/internal/assistente`, tela `/chat` |
 | F7 | Categorização por IA das transações sem regra | Pronto; o que a IA não reconhece vira pergunta | `assistente/categorizar.go`, `/categorias` |
-| F8 | Testes automatizados com CI | Pronto; 138 testes em Go e 14 no frontend | seção 3 |
+| F8 | Testes automatizados com CI | Pronto; 144 testes em Go e 16 no frontend | seção 3 |
 | F9 | Harness de eval com métricas documentadas | **v2 nesta entrega**: 49 casos e regra de alucinação mais dura | seção 4 |
 | F10 | Autenticação e binário único com as telas embutidas | Pronto: senha com bcrypt, Google, recuperação por e-mail, famílias por convite | `backend/internal/web` |
 | F11 | Deploy em nuvem gratuita com URL pública | Pronto: Render + TiDB Cloud | seção 5 |
@@ -40,8 +40,10 @@ Itens do plano (relatório C1, seção 5.1):
 | F13 | Análise de impacto com o piloto | Análise feita; **o piloto não aconteceu** | [IMPACTO.md](../IMPACTO.md) |
 
 Feito além do plano, a pedido de quem usa: estatísticas por mês, compras parceladas com o que
-falta pagar, fatura do cartão conciliada com a do banco, investimentos com câmbio ao vivo e
-rendimento pelo CDI, painel de administração sem dado financeiro, app instalável no celular.
+falta pagar, fatura do cartão conciliada com a do banco (com o valor exato no topo do Dashboard,
+o período de compras do dia 8 ao dia 7 e um acerto com o valor do app), investimentos com câmbio
+ao vivo e rendimento pelo CDI, painel de administração sem dado financeiro, app instalável no
+celular.
 
 Feito nesta entrega para cumprir o que a C1 prometeu em IA responsável: aceite registrado no
 cadastro, aviso de privacidade público, exportar os próprios dados e apagar a conta com os dados.
@@ -57,7 +59,7 @@ Fora do MVP, como previsto na C1: Open Finance, WhatsApp, recomendação de inve
   desenvolvimento foi direto na `main`, com a CI como barreira antes do deploy.
 - **Eval rodando a cada PR.** O eval roda sob demanda: custa uns 20 minutos da cota gratuita do
   modelo, e os relatórios ficam versionados em `docs/eval/`.
-- **Testes de componente no frontend** (telas, estados de carregamento e erro). Os 14 testes do
+- **Testes de componente no frontend** (telas, estados de carregamento e erro). Os 16 testes do
   frontend cobrem as funções puras; as telas foram conferidas no navegador.
 - **Alertas fora da aplicação** (e-mail): ficaram só dentro do site.
 
@@ -79,14 +81,14 @@ Fora do MVP, como previsto na C1: Open Finance, WhatsApp, recomendação de inve
 
 | Pacote | Testes | O que é testado |
 |---|---|---|
-| `financas` | 35 | centavos, fatura e conciliação, parceladas, estatísticas, **regras de alerta em tabela** |
-| `web` | 38 | login, sessão, limites de tentativa, CSRF, ataques pela URL, Google, recuperação de senha, chat, **conta (apagar, exportar, aceite)**, rotas protegidas |
+| `financas` | 38 | centavos, fatura e conciliação, período da fatura (do dia 8 ao dia 7), parceladas, estatísticas, **regras de alerta em tabela** |
+| `web` | 40 | login, sessão, limites de tentativa, CSRF, ataques pela URL, Google, recuperação de senha, chat, **conta (apagar, exportar, aceite)**, fatura, rotas protegidas |
 | `importador` | 21 | um caso por banco, CSV em Latin-1, OFX nos dois formatos, XLSX gerado no teste |
 | `assistente` | 16 | laço de tool calling com modelo falso, cada ferramenta, proposta que não grava, cliente do LLM contra servidor falso |
-| `armazenamento` | 12 | 9 de **integração com MySQL 8.4**: isolamento entre famílias, deduplicação, conciliação da fatura, **apagar conta tabela por tabela**, lançamento repetido |
+| `armazenamento` | 13 | 10 de **integração com MySQL 8.4**: isolamento entre famílias, deduplicação, conciliação da fatura, saldo inicial da fatura, **apagar conta tabela por tabela**, lançamento repetido |
 | `avaliacao` | 9 | os critérios do próprio eval, e a validade do arquivo de casos |
 | `util`, `cmd/semear` | 7 | conversão de valor e data; base sintética determinística; o CSV de exemplo passa pelo importador do site |
-| frontend (Vitest) | 14 | dinheiro em centavos, datas, meses atravessando o ano, ano bissexto, links, resumo dos alertas |
+| frontend (Vitest) | 16 | dinheiro em centavos, datas, meses atravessando o ano, ano bissexto, fatura aberta e período, links, resumo dos alertas |
 
 A CI (GitHub Actions) roda a cada push: `gofmt`, `go vet`, `go test -race` com um MySQL 8.4 de
 verdade, o build da imagem Docker e, no frontend, lint, testes e build. **O Render só publica

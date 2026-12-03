@@ -57,6 +57,7 @@ func (m *MySQL) ApagarConta(ctx context.Context, pnUsua int64) (bool, error) {
 	for _, lcSQL := range []string{
 		`DELETE FROM transacoes WHERE familia_id = ?`,
 		`DELETE FROM transacoes_removidas WHERE familia_id = ?`,
+		`DELETE FROM faturas_ajuste WHERE familia_id = ?`,
 		`DELETE FROM regras_categoria WHERE familia_id = ?`,
 		`DELETE FROM categorias WHERE familia_id = ?`,
 		`DELETE FROM importacoes WHERE familia_id = ?`,

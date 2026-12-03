@@ -57,6 +57,15 @@ func (s *Servidor) exportarConta(w http.ResponseWriter, r *http.Request) {
 		erroInterno(w, err)
 		return
 	}
+	loInic, err := loDado.SaldosIniciais(ctx)
+	if err != nil {
+		erroInterno(w, err)
+		return
+	}
+	laAjuDTO := make([]map[string]any, 0, len(loInic))
+	for lcCont, lnSald := range loInic {
+		laAjuDTO = append(laAjuDTO, map[string]any{"cartao": lcCont, "saldo_inicial_centavos": int64(lnSald)})
+	}
 
 	loNome := map[int64]string{}
 	laCatDTO := make([]map[string]any, 0, len(laCate))
@@ -108,6 +117,8 @@ func (s *Servidor) exportarConta(w http.ResponseWriter, r *http.Request) {
 		"regras":        laRegDTO,
 		"transacoes":    laTraDTO,
 		"investimentos": laAtiDTO,
+		// o que a pessoa informou para a fatura do site bater com a do app do banco
+		"ajustes_de_fatura": laAjuDTO,
 	}
 
 	laJSON, err := json.MarshalIndent(loCorp, "", "  ")

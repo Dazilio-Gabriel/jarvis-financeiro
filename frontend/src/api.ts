@@ -364,7 +364,8 @@ export const buscarParceladas = (mes: string, sinal?: AbortSignal) =>
 /** A fatura de cada cartao no mes, na conta do app do banco. */
 export type FaturaCartao = {
   conta: string
-  saldo_anterior_centavos: number
+  saldo_anterior_centavos: number // ja inclui o saldo inicial
+  saldo_inicial_centavos: number // o que o cartao devia antes da primeira fatura importada
   compras_centavos: number
   estornos_centavos: number
   pagamentos_centavos: number
@@ -373,8 +374,27 @@ export type FaturaCartao = {
   situacao: 'fechada' | 'aberta' | 'futura' // futura ainda nao abriu: sem saldo anterior
 }
 
+/** A fatura que vence no mes: o que foi comprado de periodo_de a periodo_ate (do dia 8 ao dia 7). */
+export type FaturaMes = {
+  mes: string
+  periodo_de: string
+  periodo_ate: string
+  fecha_em: string
+  vence_em: string
+  fatura_aberta: string // AAAA-MM da fatura que recebe as compras de hoje
+  cartoes: FaturaCartao[]
+}
+
 export const buscarFatura = (mes: string, sinal?: AbortSignal) =>
-  pedir<{ mes: string; cartoes: FaturaCartao[] }>(`/api/fatura?mes=${mes}`, { signal: sinal })
+  pedir<FaturaMes>(`/api/fatura?mes=${mes}`, { signal: sinal })
+
+/** Informa o valor da fatura que aparece no app do banco; o site guarda a diferenca e passa a bater. */
+export const acertarFatura = (conta: string, mes: string, valor_centavos: number) =>
+  pedir<FaturaMes>('/api/fatura', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ conta, mes, valor_centavos }),
+  })
 
 /** Muda a categoria de todas as parcelas da compra (as proximas faturas herdam). */
 export const categorizarCompra = (id: number, categoria_id: number | null) =>

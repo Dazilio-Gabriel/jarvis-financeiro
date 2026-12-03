@@ -3021,6 +3021,46 @@ code {
   }
 }
 
+/* ---------- caixa da fatura e acerto com o app ---------- */
+
+.kpi-fatura .kpi-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kpi-nota {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.fatura-nota .dica .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fatura-acerto {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.fatura-acerto .campo {
+  flex: 0 1 260px;
+}
+
+.fatura-acerto .dica,
+.fatura-acerto .entrar-erro {
+  flex-basis: 100%;
+}
+
 /* ---------- alertas do mes ---------- */
 
 .btn-icone.sino {

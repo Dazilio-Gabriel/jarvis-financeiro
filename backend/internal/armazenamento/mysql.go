@@ -744,7 +744,8 @@ func (f *Familia) AplicarConciliacao(ctx context.Context, poConc financas.Concil
 // Fatura e a conta do banco para um cartao num mes: saldo anterior + compras - estornos - pagamentos
 type Fatura struct {
 	Conta         string
-	SaldoAnterior financas.Centavos
+	SaldoAnterior financas.Centavos // ja inclui o SaldoInicial
+	SaldoInicial  financas.Centavos // o que o cartao devia antes da primeira fatura importada
 	Compras       financas.Centavos
 	Estornos      financas.Centavos
 	Pagamentos    financas.Centavos
@@ -798,7 +799,77 @@ func (f *Familia) Faturas(ctx context.Context, pdMes, pdHoje time.Time) ([]Fatur
 	if err := loRows.Err(); err != nil {
 		return nil, err
 	}
-	return JuntarCartoes(laFatu), nil
+	laFatu = JuntarCartoes(laFatu)
+
+	loInic, err := f.SaldosIniciais(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range laFatu {
+		if laFatu[i].Futura {
+			continue // fatura que nao abriu nao carrega saldo nenhum
+		}
+		for lcCont, lnSald := range loInic {
+			if financas.MesmoCartao(lcCont, laFatu[i].Conta) {
+				laFatu[i].SaldoInicial += lnSald
+				laFatu[i].SaldoAnterior += lnSald
+			}
+		}
+	}
+	return laFatu, nil
+}
+
+// SaldosIniciais devolve, por cartao, o que ele devia antes da primeira fatura importada
+func (f *Familia) SaldosIniciais(ctx context.Context) (map[string]financas.Centavos, error) {
+	loRows, err := f.db.QueryContext(ctx,
+		`SELECT conta, saldo_inicial_centavos FROM faturas_ajuste WHERE familia_id = ?`, f.id)
+	if err != nil {
+		return nil, fmt.Errorf("saldos iniciais: %w", err)
+	}
+	defer loRows.Close()
+
+	loInic := map[string]financas.Centavos{}
+	for loRows.Next() {
+		var (
+			lcCont string
+			lnSald int64
+		)
+		if err := loRows.Scan(&lcCont, &lnSald); err != nil {
+			return nil, err
+		}
+		loInic[lcCont] = financas.Centavos(lnSald)
+	}
+	return loInic, loRows.Err()
+}
+
+// SalvarSaldoInicial grava o que o cartao devia antes da primeira fatura importada. Um registro
+// por cartao: nome antigo do mesmo cartao ("Nubank" e "Nubank Cartão") e apagado para nao somar.
+func (f *Familia) SalvarSaldoInicial(ctx context.Context, pcCont string, pnSald financas.Centavos) error {
+	loInic, err := f.SaldosIniciais(ctx)
+	if err != nil {
+		return err
+	}
+	loTx, err := f.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer loTx.Rollback()
+
+	for lcVelh := range loInic {
+		if lcVelh != pcCont && financas.MesmoCartao(lcVelh, pcCont) {
+			if _, err := loTx.ExecContext(ctx,
+				`DELETE FROM faturas_ajuste WHERE familia_id = ? AND conta = ?`, f.id, lcVelh); err != nil {
+				return fmt.Errorf("saldo inicial: %w", err)
+			}
+		}
+	}
+	if _, err := loTx.ExecContext(ctx, `
+		INSERT INTO faturas_ajuste (familia_id, conta, saldo_inicial_centavos, atualizado_em) VALUES (?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE saldo_inicial_centavos = VALUES(saldo_inicial_centavos), atualizado_em = VALUES(atualizado_em)`,
+		f.id, pcCont, int64(pnSald), time.Now()); err != nil {
+		return fmt.Errorf("saldo inicial: %w", err)
+	}
+	return loTx.Commit()
 }
 
 // JuntarCartoes soma as contas que sao o mesmo cartao ("Nubank" de importacao antiga e "Nubank

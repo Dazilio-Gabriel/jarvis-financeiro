@@ -21,6 +21,22 @@ const (
 // O site e de um usuario so, com Nubank; outro cartao, outro dia.
 const DiaFechamento = 8
 
+// DiaVencimento e o dia em que a fatura do Nubank vence, no mes que da nome a ela
+const DiaVencimento = 15
+
+// PeriodoFatura devolve o primeiro e o ultimo dia de compra da fatura que vence em pdMes: do dia 8
+// do mes anterior ao dia 7 do proprio mes. A compra do dia 8 ja e da fatura seguinte.
+func PeriodoFatura(pdMes time.Time) (time.Time, time.Time) {
+	ldMes := util.InicMes(pdMes)
+	return ldMes.AddDate(0, -1, DiaFechamento-1), ldMes.AddDate(0, 0, DiaFechamento-2)
+}
+
+// AjusteParaValor devolve o saldo inicial que faz a fatura calculada bater com o valor que a
+// pessoa leu no app do banco. pnCalc ja inclui o saldo inicial de hoje (pnAtua).
+func AjusteParaValor(pnApp, pnCalc, pnAtua Centavos) Centavos {
+	return pnAtua + (pnApp - pnCalc)
+}
+
 // FaturaAberta e o mes (de vencimento) da fatura que ainda recebe compras hoje. Depois dela sao
 // faturas futuras: so parcelas e Pix agendados, sem o saldo da anterior, que ainda vai ser pago.
 func FaturaAberta(pdHoje time.Time) time.Time {

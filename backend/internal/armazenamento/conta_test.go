@@ -76,6 +76,9 @@ func TestIntegracaoApagarConta(t *testing.T) {
 	if _, err := loFami.ApagarTransacoes(ctx, []int64{laList[0].ID}); err != nil {
 		t.Fatal(err)
 	}
+	if err := loFami.SalvarSaldoInicial(ctx, "Nubank Cartão", 5); err != nil {
+		t.Fatal(err)
+	}
 	if err := loRepo.CriarSessao(ctx, loDona.ID, "hash-sessao-"+lcMail, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +106,7 @@ func TestIntegracaoApagarConta(t *testing.T) {
 	laDaFamilia := []string{
 		`SELECT COUNT(*) FROM transacoes WHERE familia_id = ?`,
 		`SELECT COUNT(*) FROM transacoes_removidas WHERE familia_id = ?`,
+		`SELECT COUNT(*) FROM faturas_ajuste WHERE familia_id = ?`,
 		`SELECT COUNT(*) FROM regras_categoria WHERE familia_id = ?`,
 		`SELECT COUNT(*) FROM categorias WHERE familia_id = ?`,
 		`SELECT COUNT(*) FROM importacoes WHERE familia_id = ?`,

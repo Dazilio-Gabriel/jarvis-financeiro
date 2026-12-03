@@ -11,7 +11,9 @@ import {
   linkCategoria,
   mesCurto,
   mesDoArquivo,
+  mesFaturaAberta,
   ordenarCompras,
+  periodoFatura,
   resumoAlertas,
   rotuloMes,
   somarMes,
@@ -79,6 +81,18 @@ describe('datas e meses', () => {
     expect(limitesMes('2028-02')).toEqual({ de: '2028-02-01', ate: '2028-02-29' })
     expect(limitesMes('2026-12')).toEqual({ de: '2026-12-01', ate: '2026-12-31' })
     expect(limitesMes('2026-04').ate).toBe('2026-04-30')
+  })
+
+  it('acha a fatura aberta: ate o dia 7 e a do mes, do dia 8 em diante a do mes seguinte', () => {
+    expect(mesFaturaAberta(new Date(2026, 11, 3))).toBe('2026-12')
+    expect(mesFaturaAberta(new Date(2026, 11, 7))).toBe('2026-12')
+    expect(mesFaturaAberta(new Date(2026, 11, 8))).toBe('2027-01')
+    expect(mesFaturaAberta(new Date(2026, 11, 31))).toBe('2027-01')
+    expect(mesFaturaAberta(new Date(2027, 0, 1))).toBe('2027-01')
+  })
+
+  it('escreve o periodo de compras da fatura', () => {
+    expect(periodoFatura({ periodo_de: '2026-11-08', periodo_ate: '2026-12-07' })).toBe('08/11 a 07/12')
   })
 
   it('tira o mes da fatura do nome do arquivo do Nubank', () => {

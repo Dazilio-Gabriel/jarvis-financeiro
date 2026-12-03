@@ -130,6 +130,22 @@ export function mesAtual() {
   return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
 }
 
+/** Dia em que o cartao fecha (Nubank com vencimento no dia 15). O servidor usa o mesmo numero. */
+export const DIA_FECHAMENTO = 8
+
+/**
+ * AAAA-MM da fatura que recebe as compras de hoje: ate o dia 7 e a do proprio mes; do dia 8 em
+ * diante, a do mes seguinte. E o "mes atual" de quem acompanha o cartao pela fatura.
+ */
+export function mesFaturaAberta(hoje = new Date()) {
+  const mes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
+  return hoje.getDate() >= DIA_FECHAMENTO ? somarMes(mes, 1) : mes
+}
+
+/** "08/11 a 07/12": o periodo de compras de uma fatura, a partir das datas ISO que a API manda. */
+export const periodoFatura = (f: { periodo_de: string; periodo_ate: string }) =>
+  `${fmtDataCurta(f.periodo_de)} a ${fmtDataCurta(f.periodo_ate)}`
+
 /** Soma (ou subtrai) meses a um AAAA-MM. */
 export function somarMes(mes: string, n: number) {
   const [a, m] = mes.split('-').map(Number)
