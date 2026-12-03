@@ -89,9 +89,13 @@ func TestHashNDiferenciaCompraRepetida(t *testing.T) {
 }
 
 func TestProximaCor(t *testing.T) {
-	laCate := []Categoria{{Cor: "#2a78d6"}, {Cor: "#B36B3A"}}
+	// as categorias padrao de uma familia nova ocupam 8 cores; a 1a livre na ordem da paleta e o magenta
+	laCate := []Categoria{}
+	for _, lcCor := range []string{"#2a78d6", "#E2552D", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#0f9bb0"} {
+		laCate = append(laCate, Categoria{Cor: lcCor})
+	}
 	if lcCor := ProximaCor(laCate); lcCor != "#c05ab0" {
-		t.Errorf("ProximaCor = %s; esperado a 2a extra (a 1a ja esta em uso)", lcCor)
+		t.Errorf("ProximaCor = %s; esperado o magenta, 1a cor livre na ordem da paleta", lcCor)
 	}
 	laTodas := []Categoria{}
 	for _, lcCor := range PaletaCategorias {

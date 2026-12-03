@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Alerta, CompraParcelada } from './api'
+import type { Alerta, CompraParcelada, Parceladas } from './api'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const num = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
@@ -186,6 +186,59 @@ export function lerValor(texto: string): number | null {
   const n = Math.round(parseFloat(normal) * 100)
   return Number.isNaN(n) ? null : n
 }
+
+/** Uma fatia de grafico por categoria. */
+export type Fatia = { nome: string; cor: string; valor: number }
+
+export const OUTRAS = 'Outras'
+const COR_OUTRAS = 'var(--cat-outros)'
+
+/** Cinza de Outros, Sem categoria e Entrada: nao e identidade, nao disputa lugar no grafico. */
+export const corNeutra = (cor: string) => /--cat-(outros|sem|entrada)\b/.test(cor)
+
+/**
+ * A legenda de um grafico por categoria: as `max` categorias com mais valor somado, na ordem do
+ * maior para o menor, e "Outras" juntando o resto e as cinzas. Mais de 5 ou 6 cores lado a lado
+ * deixam de ser distinguiveis, entao o resto vira uma fatia so.
+ */
+export function legendaCategorias(itens: Fatia[], max = 5): Fatia[] {
+  const soma = new Map<string, Fatia>()
+  for (const f of itens) {
+    const atual = soma.get(f.nome)
+    if (atual) atual.valor += f.valor
+    else soma.set(f.nome, { ...f })
+  }
+  const todas = [...soma.values()].filter((f) => f.valor > 0)
+  const coloridas = todas.filter((f) => !corNeutra(f.cor)).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome))
+  const top = coloridas.slice(0, max)
+  const nomes = new Set(top.map((f) => f.nome))
+  const resto = todas.filter((f) => !nomes.has(f.nome)).reduce((s, f) => s + f.valor, 0)
+  return resto > 0 ? [...top, { nome: OUTRAS, cor: COR_OUTRAS, valor: resto }] : top
+}
+
+/**
+ * Os valores de um grupo (um mes, uma lista de compras) arrumados na legenda: mesma ordem e mesmas
+ * cores em todas as colunas, e o que nao esta nela soma em "Outras". Sem valor, fica de fora.
+ */
+export function naLegenda(itens: Fatia[], legenda: Fatia[]): Fatia[] {
+  const nomes = new Set(legenda.map((f) => f.nome))
+  const valor = new Map<string, number>()
+  for (const f of itens) {
+    const chave = nomes.has(f.nome) && f.nome !== OUTRAS ? f.nome : OUTRAS
+    valor.set(chave, (valor.get(chave) ?? 0) + f.valor)
+  }
+  return legenda
+    .map((f) => ({ nome: f.nome, cor: f.cor, valor: valor.get(f.nome) ?? 0 }))
+    .filter((f) => f.valor > 0)
+}
+
+/** As categorias de uma resposta da API (total_centavos) no formato de fatia. */
+export const fatiasDe = (cats: { nome: string; cor: string; total_centavos: number }[]): Fatia[] =>
+  cats.map((c) => ({ nome: c.nome, cor: c.cor, valor: c.total_centavos }))
+
+/** A legenda da tela de parceladas: as categorias que mais pesam nas proximas faturas. */
+export const legendaProjecao = (projecao: Parceladas['projecao']) =>
+  legendaCategorias(projecao.flatMap((m) => fatiasDe(m.categorias)))
 
 /** "1 alerta" / "3 alertas, 2 graves": o texto do sino e do cabecalho do cartao. */
 export function resumoAlertas(alertas: Pick<Alerta, 'gravidade'>[]) {

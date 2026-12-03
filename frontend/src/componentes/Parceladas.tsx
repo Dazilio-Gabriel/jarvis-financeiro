@@ -9,7 +9,8 @@ import {
 } from '../api'
 import Icone from './Icone'
 import { Pill } from './Base'
-import { fmtBRL, fmtCurto, fmtData, mesCurto, somarMes, useBusca } from '../util'
+import Rosca from './Rosca'
+import { fatiasDe, fmtBRL, fmtCurto, fmtData, mesCurto, naLegenda, somarMes, useBusca, type Fatia } from '../util'
 
 function situacao(c: CompraParcelada) {
   if (c.situacao === 'cancelada') return `cancelada · estornada na fatura de ${mesCurto(c.cancelada)}`
@@ -72,8 +73,34 @@ export function ListaCompras({
   )
 }
 
-/** Quanto as parcelas tiram de cada fatura daqui para frente, empilhado por categoria. */
-export function GraficoProjecao({ projecao, mes }: { projecao: Parceladas['projecao']; mes: string }) {
+/** Linha de nomes com a cor de cada categoria, na ordem da pilha (de baixo para cima). */
+export function LegendaCategorias({ legenda }: { legenda: Fatia[] }) {
+  return (
+    <ul className="legenda-linha">
+      {legenda.map((f) => (
+        <li key={f.nome}>
+          <span className="dot" style={{ background: f.cor }} />
+          {f.nome}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Quanto as parcelas tiram de cada fatura daqui para frente, empilhado por categoria. Cada
+ * categoria fica sempre na mesma altura da pilha (a maior embaixo), para dar para seguir de um mes
+ * para o outro.
+ */
+export function GraficoProjecao({
+  projecao,
+  mes,
+  legenda,
+}: {
+  projecao: Parceladas['projecao']
+  mes: string
+  legenda: Fatia[]
+}) {
   const maior = Math.max(...projecao.map((m) => m.total_centavos), 1)
   return (
     <div className="empilhado projecao">
@@ -88,17 +115,43 @@ export function GraficoProjecao({ projecao, mes }: { projecao: Parceladas['proje
             {m.total_centavos === 0 ? '—' : i > 0 && m.total_centavos === projecao[i - 1].total_centavos ? '' : fmtCurto(m.total_centavos)}
           </span>
           <div className="emp-pilha" style={{ height: `${(m.total_centavos / maior) * 180}px` }}>
-            {m.categorias.map((c) => (
+            {naLegenda(fatiasDe(m.categorias), legenda).map((c) => (
               <div
                 key={c.nome}
-                style={{ flexGrow: c.total_centavos, background: c.cor }}
-                title={`${c.nome}: ${fmtBRL(c.total_centavos)}`}
+                style={{ flexGrow: c.valor, background: c.cor }}
+                title={`${c.nome}: ${fmtBRL(c.valor)}`}
               />
             ))}
           </div>
           <span className="emp-mes">{mesCurto(m.mes)}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Pizza do que ainda falta pagar, por categoria, com o valor e a fatia de cada uma ao lado. */
+export function PizzaRestante({ compras, legenda }: { compras: CompraParcelada[]; legenda: Fatia[] }) {
+  const partes = naLegenda(
+    compras.map((c) => ({ nome: c.categoria, cor: c.cor, valor: c.restante_centavos })),
+    legenda,
+  )
+  const total = partes.reduce((s, f) => s + f.valor, 0)
+  if (total === 0) return null
+
+  return (
+    <div className="rosca-bloco">
+      <Rosca fatias={partes} total={total} rotulo="o que falta pagar, por categoria" />
+      <ul className="legenda">
+        {partes.map((f) => (
+          <li key={f.nome}>
+            <span className="dot" style={{ background: f.cor }} />
+            <span className="legenda-nome">{f.nome}</span>
+            <span className="legenda-valor">{fmtBRL(f.valor)}</span>
+            <span className="legenda-pct">{Math.round((f.valor / total) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

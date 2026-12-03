@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apagarRegra, buscarCategorias, buscarRegras, criarRegra, salvarOrcamento } from '../api'
+import { apagarRegra, buscarCategorias, buscarRegras, criarRegra, reorganizarCores, salvarOrcamento } from '../api'
 import CategorizarIA from '../componentes/CategorizarIA'
 import { Cabecalho, Cartao, Carregando, Erro, Pill, Vazio } from '../componentes/Base'
 import { fmtNum, useBusca } from '../util'
@@ -58,6 +58,7 @@ export default function Categorias() {
           <Cartao
             titulo="Meta mensal por categoria"
             indice={0}
+            extra={<BotaoCores aoMudar={recarregarCats} />}
             rodape={<Pill>{categorias.length} categorias</Pill>}
           >
             <div className="lista">
@@ -227,5 +228,38 @@ function LinhaOrcamento({
         {salvo && <span className="check">✓</span>}
       </span>
     </div>
+  )
+}
+
+/**
+ * Repinta as categorias pelo gasto: a que mais aparece ganha a cor mais distinta. Botao, e nao
+ * automatico, porque categoria que muda de cor sozinha confunde quem ja se acostumou.
+ */
+function BotaoCores({ aoMudar }: { aoMudar: () => void }) {
+  const [estado, setEstado] = useState<'parado' | 'rodando' | string>('parado')
+
+  async function rodar() {
+    setEstado('rodando')
+    try {
+      const r = await reorganizarCores()
+      setEstado(r.alteradas === 0 ? 'as cores já estavam na ordem do gasto' : `${r.alteradas} cores trocadas`)
+      aoMudar()
+    } catch (err: unknown) {
+      setEstado(err instanceof Error ? err.message : 'não foi possível reorganizar')
+    }
+  }
+
+  return (
+    <span className="botao-cores">
+      {estado !== 'parado' && estado !== 'rodando' && <span className="dica">{estado}</span>}
+      <button
+        className="botao pequeno"
+        onClick={rodar}
+        disabled={estado === 'rodando'}
+        title="as categorias em que você mais gasta ficam com as cores mais diferentes entre si"
+      >
+        {estado === 'rodando' ? 'reorganizando…' : 'cores pelo gasto'}
+      </button>
+    </span>
   )
 }

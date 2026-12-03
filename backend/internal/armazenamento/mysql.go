@@ -122,6 +122,56 @@ func (f *Familia) ListarCategorias(ctx context.Context) ([]financas.Categoria, e
 	return laCate, loRows.Err()
 }
 
+// GastoTotalPorCategoria soma o gasto de todos os meses por categoria (compra soma, estorno abate,
+// pagamento de fatura fica de fora), para dar as cores mais distintas a quem mais aparece
+func (f *Familia) GastoTotalPorCategoria(ctx context.Context) (map[int64]financas.Centavos, error) {
+	loRows, err := f.db.QueryContext(ctx, `
+		SELECT categoria_id, SUM(`+cSqlGasto+`) FROM transacoes
+		WHERE familia_id = ? AND categoria_id IS NOT NULL GROUP BY categoria_id`, f.id)
+	if err != nil {
+		return nil, fmt.Errorf("gasto por categoria: %w", err)
+	}
+	defer loRows.Close()
+	loGast := map[int64]financas.Centavos{}
+	for loRows.Next() {
+		var lnCate, lnTota int64
+		if err := loRows.Scan(&lnCate, &lnTota); err != nil {
+			return nil, err
+		}
+		loGast[lnCate] = financas.Centavos(lnTota)
+	}
+	return loGast, loRows.Err()
+}
+
+// ReorganizarCores repinta as categorias pela regra financas.CoresPorUso e devolve quantas mudaram
+func (f *Familia) ReorganizarCores(ctx context.Context) (int, error) {
+	laCate, err := f.ListarCategorias(ctx)
+	if err != nil {
+		return 0, err
+	}
+	loGast, err := f.GastoTotalPorCategoria(ctx)
+	if err != nil {
+		return 0, err
+	}
+	loMuda := financas.CoresPorUso(laCate, loGast)
+	if len(loMuda) == 0 {
+		return 0, nil
+	}
+
+	loTx, err := f.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer loTx.Rollback()
+	for lnCate, lcCor := range loMuda {
+		if _, err := loTx.ExecContext(ctx,
+			`UPDATE categorias SET cor = ? WHERE id = ? AND familia_id = ?`, lcCor, lnCate, f.id); err != nil {
+			return 0, fmt.Errorf("reorganizar cores: %w", err)
+		}
+	}
+	return len(loMuda), loTx.Commit()
+}
+
 // SalvarOrcamento define ou limpa a meta mensal da categoria
 func (f *Familia) SalvarOrcamento(ctx context.Context, pnCate int64, poOrca *financas.Centavos) error {
 	var loValo any

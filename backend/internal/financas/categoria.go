@@ -1,6 +1,7 @@
 package financas
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/util"
@@ -40,14 +41,66 @@ func (r RegraCategoria) Casa(pcDesc string) bool {
 	return strings.Contains(util.NormText(pcDesc), lcPadr)
 }
 
-// PaletaCategorias e a ordem fixa de cores de categoria: a familia de tons do painel JuditeVendas,
-// com o laranja exato da marca e sem vermelho nas padrao (vermelho e "estourou o orcamento").
-// Ordem validada para daltonismo nos dois temas. O hex gravado e o do tema claro; a tela troca
-// pelo tom do tema escuro. As 8 primeiras sao das categorias padrao; as 4 ultimas, das que o
-// usuario cria.
+// PaletaCategorias e a ordem fixa de cores de categoria (familia de tons do painel JuditeVendas,
+// com o laranja exato da marca). A ordem e o que importa: as primeiras sao as mais distintas entre
+// si e vao para as categorias com mais gasto (CoresPorUso). Validada com o script do guia de
+// visualizacao: vizinhas passam no piso de visao normal (15) e de daltonismo nos dois temas, e as
+// 3 primeiras passam comparadas todas com todas. Vermelho por ultimo: e a cor de "estourou o
+// orcamento". O hex gravado e o do tema claro; a tela troca pelo tom do tema escuro.
 var PaletaCategorias = []string{
-	"#2a78d6", "#e2552d", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#0f9bb0",
-	"#b36b3a", "#c05ab0", "#6d8f1c", "#e34948",
+	"#2a78d6", "#e2552d", "#1baf7a", "#c05ab0", "#eda100", "#6250d6", "#6d8f1c", "#e87ba4",
+	"#b36b3a", "#0f9bb0", "#008300", "#e34948",
+}
+
+// corNeutra: cinzas que nao sao identidade de categoria (Outros, Entrada, sem categoria)
+func corNeutra(pcCor string) bool {
+	switch strings.ToLower(pcCor) {
+	case CorNeutra, CorSemCategoria, "#7d8b98":
+		return true
+	}
+	return false
+}
+
+// CoresPorUso da as cores mais distintas para as categorias com mais gasto: a 1a em gasto leva a
+// 1a cor da paleta, a 2a a 2a, e assim por diante. Sem isso, as categorias que mais aparecem
+// juntas num grafico podiam cair em tons parecidos (Jogos e Lazer, magenta e rosa). Categoria
+// cinza (Outros, Entrada) continua cinza; passou das cores da paleta, cinza tambem. Devolve so as
+// que mudam de cor.
+func CoresPorUso(paCate []Categoria, poGast map[int64]Centavos) map[int64]string {
+	laOrde := []Categoria{}
+	for _, loCate := range paCate {
+		if !corNeutra(loCate.Cor) {
+			laOrde = append(laOrde, loCate)
+		}
+	}
+	// empate (inclusive sem gasto nenhum) fica na ordem de cor que ja tinha: nao repinta a toa
+	sort.SliceStable(laOrde, func(i, j int) bool {
+		if poGast[laOrde[i].ID] != poGast[laOrde[j].ID] {
+			return poGast[laOrde[i].ID] > poGast[laOrde[j].ID]
+		}
+		return posicaoNaPaleta(laOrde[i].Cor) < posicaoNaPaleta(laOrde[j].Cor)
+	})
+
+	loMuda := map[int64]string{}
+	for i, loCate := range laOrde {
+		lcNova := CorNeutra
+		if i < len(PaletaCategorias) {
+			lcNova = PaletaCategorias[i]
+		}
+		if !strings.EqualFold(loCate.Cor, lcNova) {
+			loMuda[loCate.ID] = lcNova
+		}
+	}
+	return loMuda
+}
+
+func posicaoNaPaleta(pcCor string) int {
+	for i, lcCor := range PaletaCategorias {
+		if strings.EqualFold(lcCor, pcCor) {
+			return i
+		}
+	}
+	return len(PaletaCategorias) // cor fora da paleta vai para o fim do empate
 }
 
 const (
@@ -58,14 +111,13 @@ const (
 )
 
 // ProximaCor escolhe para uma categoria nova a primeira cor da paleta que a familia ainda nao
-// usa, comecando pelas extras. Esgotou: neutro (melhor repetir cinza do que um tom ja usado).
+// usa. Esgotou: neutro (melhor repetir cinza do que um tom ja usado).
 func ProximaCor(paCate []Categoria) string {
 	loUsad := map[string]bool{}
 	for _, loCate := range paCate {
 		loUsad[strings.ToLower(loCate.Cor)] = true
 	}
-	laOrde := append(append([]string{}, PaletaCategorias[8:]...), PaletaCategorias[:8]...)
-	for _, lcCor := range laOrde {
+	for _, lcCor := range PaletaCategorias {
 		if !loUsad[lcCor] {
 			return lcCor
 		}

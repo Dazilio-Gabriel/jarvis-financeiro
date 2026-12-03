@@ -107,6 +107,7 @@ func (s *Servidor) Rotas() http.Handler {
 
 	loPriv.HandleFunc("GET /api/categorias", s.listarCategorias)
 	loPriv.HandleFunc("POST /api/categorias", s.criarCategoria)
+	loPriv.HandleFunc("POST /api/categorias/cores", s.reorganizarCores)
 	loPriv.HandleFunc("POST /api/categorizar/ia", s.categorizarIA)
 	loPriv.HandleFunc("GET /api/categorizar/pendentes", s.listarPendencias)
 	loPriv.HandleFunc("POST /api/categorizar/estabelecimento", s.responderPendencia)

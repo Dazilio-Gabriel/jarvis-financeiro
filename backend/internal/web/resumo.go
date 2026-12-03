@@ -68,6 +68,17 @@ func (s *Servidor) salvarOrcamento(w http.ResponseWriter, r *http.Request) {
 	responderJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// reorganizarCores da as cores mais distintas da paleta as categorias com mais gasto. E um botao, e
+// nao automatico a cada importacao: categoria que troca de cor sozinha confunde quem ja decorou.
+func (s *Servidor) reorganizarCores(w http.ResponseWriter, r *http.Request) {
+	lnMuda, err := s.dados(r).ReorganizarCores(r.Context())
+	if err != nil {
+		erroInterno(w, err)
+		return
+	}
+	responderJSON(w, http.StatusOK, map[string]int{"alteradas": lnMuda})
+}
+
 // regraDTO existe porque o encoding/json casa nome de campo ignorando caixa,
 // mas NAO ignora underscore: sem a tag, "categoria_id" nunca chega em CategoriaID.
 type regraDTO struct {

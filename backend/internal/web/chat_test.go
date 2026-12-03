@@ -214,7 +214,7 @@ func TestRotaProtegidaSemLoginDevolve401(t *testing.T) {
 	// rota nova fora da lista de prefixos protegidos do Rotas() da 404 mesmo logado: toda rota entra aqui
 	for _, lcRota := range []string{"/api/chat", "/api/transacoes", "/api/estatisticas", "/api/auth/eu",
 		"/api/parcelas", "PUT /api/parcelas/1/categoria", "DELETE /api/parcelas/1/repetidas", "/api/fatura",
-		"/api/alertas", "/api/conta/exportar", "DELETE /api/conta", "PUT /api/fatura"} {
+		"/api/alertas", "/api/conta/exportar", "DELETE /api/conta", "PUT /api/fatura", "POST /api/categorias/cores"} {
 		lcMeto := http.MethodGet
 		if lcRota == "/api/chat" {
 			lcMeto = http.MethodPost

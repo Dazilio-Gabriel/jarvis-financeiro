@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { buscarParceladas } from '../api'
 import { Cabecalho, Cartao, Carregando, Erro, Kpi, Pill, SeletorMes, Vazio } from '../componentes/Base'
-import { DetalheCompra, GraficoProjecao, ListaCompras } from '../componentes/Parceladas'
-import { fmtBRL, mesAtual, ordenarCompras, rotuloMes, useBusca } from '../util'
+import { DetalheCompra, GraficoProjecao, LegendaCategorias, ListaCompras, PizzaRestante } from '../componentes/Parceladas'
+import { fmtBRL, legendaProjecao, mesAtual, ordenarCompras, rotuloMes, useBusca } from '../util'
 
 type Filtro = 'abertas' | 'quitadas' | 'todas' // quitadas inclui as canceladas
 
@@ -54,6 +54,8 @@ export default function Parceladas() {
     )
   }
 
+  // uma legenda so para o grafico e a pizza: a mesma categoria tem a mesma cor e a mesma ordem nos dois
+  const legenda = legendaProjecao(d.projecao)
   const compras = ordenarCompras(d.compras)
   const encerrada = (c: (typeof compras)[number]) => c.situacao === 'quitada' || c.situacao === 'cancelada'
   const visiveis = compras.filter((c) => (filtro === 'todas' ? true : filtro === 'quitadas' ? encerrada(c) : !encerrada(c)))
@@ -115,13 +117,25 @@ export default function Parceladas() {
           )}
         </Cartao>
 
-        <Cartao titulo="Quanto as parcelas tiram das próximas faturas" indice={3}>
-          <GraficoProjecao projecao={d.projecao} mes={d.mes} />
-          <p className="dica parc-nota">
-            Conta só as compras que já apareceram em alguma fatura importada. Clique numa compra para ver as
-            parcelas e mudar a categoria.
-          </p>
-        </Cartao>
+        <div className="coluna">
+          <Cartao titulo="Quanto as parcelas tiram das próximas faturas" indice={3}>
+            <GraficoProjecao projecao={d.projecao} mes={d.mes} legenda={legenda} />
+            <LegendaCategorias legenda={legenda} />
+            <p className="dica parc-nota">
+              Conta só as compras que já apareceram em alguma fatura importada. Clique numa compra para ver as
+              parcelas e mudar a categoria.
+            </p>
+          </Cartao>
+
+          {d.restante_centavos > 0 && (
+            <Cartao titulo="Para onde vai o que falta pagar" indice={4}>
+              <PizzaRestante compras={d.compras} legenda={legenda} />
+              <p className="dica parc-nota">
+                As parcelas que ainda vão cair nas próximas faturas, somadas por categoria.
+              </p>
+            </Cartao>
+          )}
+        </div>
       </div>
 
       {compra && <DetalheCompra compra={compra} mes={d.mes} aoFechar={() => setAberta(null)} aoMudar={recarregar} />}

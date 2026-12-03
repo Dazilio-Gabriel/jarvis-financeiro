@@ -530,6 +530,9 @@ export const buscarPendencias = (sinal?: AbortSignal) =>
 export const responderPendencia = (chave: string, categoria_id: number) =>
   postarJSON<{ categorizadas: number }>('/api/categorizar/estabelecimento', { chave, categoria_id })
 
+/** Da as cores mais distintas para as categorias com mais gasto; devolve quantas mudaram. */
+export const reorganizarCores = () => postarJSON<{ alteradas: number }>('/api/categorias/cores', {})
+
 export const criarCategoria = (nome: string, cor: string) =>
   postarJSON<{ id: number; nome: string; cor: string }>('/api/categorias', { nome, cor }).then(comCoresDoTema)
 

@@ -5,8 +5,11 @@ import {
   fmtCurto,
   fmtData,
   fmtDataCurta,
+  corNeutra,
   fmtMoeda,
+  legendaCategorias,
   lerValor,
+  naLegenda,
   limitesMes,
   linkCategoria,
   mesCurto,
@@ -133,6 +136,46 @@ describe('compras parceladas', () => {
     const compras = [compra(1, 'ativa', 1000, 2000), compra(2, 'ativa', 1000, 9000)]
     expect(ordenarCompras(compras).map((c) => c.id)).toEqual([2, 1])
     expect(compras.map((c) => c.id)).toEqual([1, 2])
+  })
+})
+
+describe('legenda de categorias (grafico e pizza das parceladas)', () => {
+  const f = (nome: string, cor: string, valor: number) => ({ nome, cor, valor })
+  const meses = [
+    [f('Jogos', 'var(--cat-1)', 90000), f('Lazer', 'var(--cat-4)', 20000), f('Outros', 'var(--cat-outros)', 5000)],
+    [f('Jogos', 'var(--cat-1)', 90000), f('Moradia', 'var(--cat-2)', 9966), f('IPTU', 'var(--cat-7)', 3000)],
+    [f('Divida', 'var(--cat-3)', 21785), f('Saude', 'var(--cat-10)', 1000), f('Sem categoria', 'var(--cat-sem)', 700)],
+  ]
+
+  it('pega as que mais pesam, do maior para o menor, e junta o resto e as cinzas em Outras', () => {
+    const legenda = legendaCategorias(meses.flat(), 4)
+    expect(legenda.map((x) => x.nome)).toEqual(['Jogos', 'Divida', 'Lazer', 'Moradia', 'Outras'])
+    // Outras = IPTU + Saude + Outros + Sem categoria
+    expect(legenda[4]).toEqual({ nome: 'Outras', cor: 'var(--cat-outros)', valor: 3000 + 1000 + 5000 + 700 })
+    expect(legenda[0].valor).toBe(180000)
+  })
+
+  it('sem resto, nao inventa a fatia Outras', () => {
+    expect(legendaCategorias([f('Jogos', 'var(--cat-1)', 100)]).map((x) => x.nome)).toEqual(['Jogos'])
+    expect(legendaCategorias([])).toEqual([])
+  })
+
+  it('arruma cada mes na ordem da legenda, com as mesmas cores, e soma o que sobra em Outras', () => {
+    const legenda = legendaCategorias(meses.flat(), 4)
+    expect(naLegenda(meses[1], legenda)).toEqual([
+      f('Jogos', 'var(--cat-1)', 90000),
+      f('Moradia', 'var(--cat-2)', 9966),
+      f('Outras', 'var(--cat-outros)', 3000),
+    ])
+    // categoria ausente no mes nao vira segmento de valor zero
+    expect(naLegenda(meses[2], legenda).map((x) => x.nome)).toEqual(['Divida', 'Outras'])
+  })
+
+  it('reconhece as cores cinza', () => {
+    expect(corNeutra('var(--cat-outros)')).toBe(true)
+    expect(corNeutra('var(--cat-sem)')).toBe(true)
+    expect(corNeutra('var(--cat-1)')).toBe(false)
+    expect(corNeutra('var(--cat-10)')).toBe(false)
   })
 })
 

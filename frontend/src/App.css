@@ -1617,7 +1617,16 @@ code {
   min-width: 0;
 }
 
+.legenda-valor {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .legenda-pct {
+  min-width: 3ch;
+  text-align: right;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--muted);
@@ -2087,16 +2096,17 @@ code {
   gap: 6px;
 }
 
+/* cor cheia em todas as colunas: transparencia lavava os tons e deixava categorias vizinhas iguais.
+   O mes da fatura atual se destaca pelo anel, nao pela cor. */
 .emp-pilha {
   width: 100%;
   max-width: 44px;
   min-height: 2px;
   display: flex;
   flex-direction: column-reverse;
-  gap: 1px;
+  gap: 2px;
   border-radius: 5px 5px 2px 2px;
   overflow: hidden;
-  opacity: 0.72;
 }
 
 .emp-col.atual .emp-pilha {
@@ -3021,6 +3031,36 @@ code {
   }
 }
 
+/* ---------- parceladas: coluna do grafico e legenda em linha ---------- */
+
+.coluna {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coluna > .cartao {
+  margin-bottom: 0;
+}
+
+.legenda-linha {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.legenda-linha li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ---------- caixa da fatura e acerto com o app ---------- */
 
 .kpi-fatura .kpi-rotulo {
@@ -3276,4 +3316,10 @@ code {
     box-shadow: none;
     break-inside: avoid;
   }
+}
+
+.botao-cores {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
