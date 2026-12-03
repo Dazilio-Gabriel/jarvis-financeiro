@@ -52,6 +52,7 @@ export default function Dashboard() {
     (c) => c.orcamento_centavos && c.total_centavos > c.orcamento_centavos,
   ).length
   const maiorGasto = Math.max(1, ...r.por_categoria.map((c) => c.total_centavos))
+  const categorias = r.por_categoria.length === 1 ? '1 categoria' : `${r.por_categoria.length} categorias`
 
   const semDados = r.transacoes === 0
   const p = parcelas.fase === 'ok' ? parcelas.dados : null
@@ -74,7 +75,7 @@ export default function Dashboard() {
         sub={
           semDados
             ? 'importe o CSV do banco para começar'
-            : `${r.transacoes} lançamentos em ${r.por_categoria.length} categorias`
+            : `${r.transacoes} ${r.transacoes === 1 ? 'lançamento' : 'lançamentos'} em ${categorias}`
         }
         acao={
           <>
@@ -128,7 +129,7 @@ export default function Dashboard() {
               indice={4}
               rodape={
                 <>
-                  <Pill>{r.por_categoria.length} categorias</Pill>
+                  <Pill>{categorias}</Pill>
                   {estouradas > 0 && <Pill tom="alerta">{estouradas} estouradas</Pill>}
                 </>
               }

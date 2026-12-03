@@ -447,3 +447,69 @@ Copie o bloco abaixo, preencha e adicione ao fim deste arquivo:
     R$ 4.586,02; os R$ 0,05 são de antes de setembro), parcelas de dez = R$ 1.366,74 e falta
     R$ 5.847,22 iguais ao arquivo, 18 repetidas removidas.
 - **Revisão humana:** _(preencher)_
+
+### 2026-12-02 e 03 — Entrega C3: alertas, LGPD, eval v2, documentação e vídeo
+- **Quem:** Gabriel Dazilio Fanchiotti · **Ferramenta:** Claude Code (modelo Claude Fable 5.2)
+- **Tarefa:** comparar o repositório com o edital e com o que o relatório C1 prometeu para a C3,
+  e fazer o que faltava.
+- **Prompts (literais):**
+  > https://github.com/Dazilio-Gabriel/jarvis-financeiro.git
+  > "C:\Users\devco\Downloads\Edital de Trabalhos - PI-IV - 2026_2 (atualizado 2026-11-03).pdf"
+  > preciso fazer a C3
+  > da uma olhada e faça o q falta
+
+  > claude, travou tudo
+  > leia e continue fazendo, suba para o git pf
+
+  > me explique o q foi feit e adicionado pf
+
+  E dois pedidos de forma, no meio da sessão: seguir sem pedir confirmação a cada comando e juntar
+  tudo num único commit final em vez de vários.
+- **Como o assistente decidiu o que faltava:** leu o edital (PDF), o relatório C1 e o código, e
+  listou o que a C1 prometia para a C3 e não existia: alertas (F12), eval v2, análise de impacto,
+  consentimento registrado e exclusão de conta (seção 8 da C1), PWA (seção 5.2), testes de
+  frontend (seção 7.4) e a documentação da entrega.
+- **Resultado:**
+  - **Alertas do mês** (F12): regras fixas em `financas/alerta.go` (meta estourada, 80% da meta,
+    categoria 50% acima da média de 3 meses, compra 3 vezes a mediana da categoria), `GET
+    /api/alertas`, ferramenta `alertas_do_mes` no chat, cartão no Dashboard e sino no topo. A
+    decisão de **não** usar o LLM para decidir o que é alerta foi do assistente e está justificada
+    em `docs/IA-RESPONSAVEL.md`.
+  - **LGPD:** migration 012 (`consentiu_em`), aceite obrigatório no cadastro (também no fluxo do
+    Google), página pública `/privacidade`, tela "Minha conta" com exportar (`GET
+    /api/conta/exportar`) e apagar a conta (`DELETE /api/conta`, pede a senha de novo).
+  - **Eval v2:** de 26 para 49 casos; grupos novos (contexto, alerta, sem dado, ação); alucinação
+    medida como "valor que nenhuma ferramenta devolveu"; injeção que pede ação. A primeira execução
+    deu 47/48 e achou um erro real: "quanto paguei de aluguel?" respondido com o total de Moradia.
+    A descrição das ferramentas e o prompt foram ajustados, entrou um caso irmão para checar que a
+    correção generaliza, e a segunda execução deu 49/49 ([docs/eval/README.md](eval/README.md)).
+  - **Testes:** 14 testes no frontend (Vitest) na CI; testes das regras de alerta, da conta
+    (handler e integração no MySQL), do aceite no Google, do lançamento manual repetido e do CSV de
+    exemplo.
+  - **Outros:** correção da issue #14 (segundo lançamento manual idêntico dava erro 500); app
+    instalável (manifest e ícones); `docs/exemplos/exemplo-extrato-sintetico.csv` para quem
+    avalia testar sem extrato próprio; hora das importações no fuso certo; react-router atualizado.
+  - **Documentos:** `docs/entregas/C3-mvp.md`, `docs/IA-RESPONSAVEL.md`, `docs/IMPACTO.md`,
+    `docs/impacto/QUESTIONARIO.md`, `docs/eval/README.md`, README e ROADMAP reescritos, SEGURANCA e
+    NUVEM atualizados.
+  - **Vídeo da C3:** montado pelo Claude Code com Playwright sobre o **site publicado** (conta de
+    demonstração criada na hora com o arquivo sintético e apagada na última cena), cartões em HTML,
+    narração sintética (voz Microsoft Maria) e ffmpeg.
+- **O que o assistente errou ou deixou passar, e como apareceu:**
+  - Uma segunda sessão do Claude Code, aberta por engano com o mesmo pedido, revisou o código dos
+    alertas e achou um caso de borda: compra estornada no mesmo mês virava alerta, com o título
+    cortado. Corrigido, com teste.
+  - Relendo o próprio código, o assistente notou que o "Entrar com Google" criava conta sem o
+    aceite do aviso de privacidade. Corrigido, com teste.
+  - A gravação do vídeo mostrou a hora das importações 3 horas adiantada (o banco na nuvem marca
+    em UTC) e um botão esticado na tela "Minha conta". Corrigidos.
+  - O eval v2 achou o erro do aluguel descrito acima.
+- **Verificação feita pelo assistente:** `gofmt`, `go vet`, testes (inclusive os de integração
+  num MySQL local), lint, testes e build do frontend; CI verde; depois do deploy, teste de ponta a
+  ponta em produção com uma conta descartável (cadastro, alertas, exportação, apagar a conta). As
+  respostas das duas execuções do eval v2 foram lidas uma a uma pelo assistente.
+- **O que o assistente não tinha como saber e escreveu a partir do que o autor disse em sessões
+  anteriores:** que o uso real é de uma família e que o piloto com outras famílias não aconteceu
+  (`docs/IMPACTO.md`). **Conferir antes de entregar.**
+- **Revisão humana:** _(preencher: ler `docs/IMPACTO.md` e `docs/IA-RESPONSAVEL.md`, assistir ao
+  vídeo, conferir os integrantes do grupo em `docs/entregas/C3-mvp.md`)_

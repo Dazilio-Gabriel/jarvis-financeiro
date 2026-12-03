@@ -36,7 +36,7 @@ export default function Conta({ usuario, aoApagar }: { usuario: Usuario; aoApaga
           investimentos e membros. Serve para conferir o que temos ou para levar para outro sistema.
         </p>
         {/* link e nao fetch: o navegador salva o arquivo sozinho e manda o cookie da sessao */}
-        <a className="botao primario" href={URL_EXPORTAR_DADOS} download>
+        <a className="botao primario conta-acao" href={URL_EXPORTAR_DADOS} download>
           baixar meus dados
         </a>
       </Cartao>
@@ -85,7 +85,7 @@ function ApagarConta({ usuario, aoApagar }: { usuario: Usuario; aoApagar: () => 
       </p>
 
       {!aberto ? (
-        <button className="botao perigo" onClick={() => setAberto(true)}>
+        <button className="botao perigo conta-acao" onClick={() => setAberto(true)}>
           quero apagar minha conta
         </button>
       ) : (

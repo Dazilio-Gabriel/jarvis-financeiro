@@ -3,20 +3,25 @@
 Objetivo: usar o Jarvis no dia a dia, de qualquer lugar (celular inclusive), com a família, sem
 depender do PC de casa ligado. Tudo no plano gratuito.
 
+**No ar desde 30/10/2026:** <https://jarvis-financeiro-6go5.onrender.com> (Render + TiDB
+Cloud). O plano gratuito dorme após 15 minutos sem acesso: o primeiro carregamento pode levar de
+30 a 50 segundos.
+
 ## Plano em tópicos
 
 | # | Etapa | Situação |
 |---|---|---|
 | 1 | **Usuários e famílias**: cadastro, login, sessão, convite, dados separados por família | ✅ pronto e testado |
 | 2 | **Binário único**: API + telas no mesmo executável Go (`go:embed`), `Dockerfile` | ✅ pronto (simulado localmente; a CI constrói a imagem) |
-| 3 | **Banco na nuvem**: TiDB Cloud (MySQL) com as migrations aplicadas na subida | ✅ código pronto · ⏳ falta criar a conta (passo a passo abaixo) |
-| 4 | **Hospedagem**: Render com deploy automático a cada push | ✅ `render.yaml` pronto · ⏳ falta conectar a conta |
+| 3 | **Banco na nuvem**: TiDB Cloud (MySQL) com as migrations aplicadas na subida | ✅ no ar |
+| 4 | **Hospedagem**: Render com deploy automático a cada push, só depois da CI passar | ✅ no ar |
 | 5 | **IA grátis**: Groq como padrão; qualquer provedor compatível por variável | ✅ pronto |
 | 6 | Levar os seus dados do PC para a nuvem (exportar/importar) | ⏳ depois do 3 (instruções abaixo) |
 | 7 | **Entrar com Google** (OAuth com PKCE) | ✅ pronto · ⏳ falta criar a credencial no Google Cloud (passo 4 abaixo) |
 | 7b | **Categorização por IA** (F7 da C3, antecipada): classifica, cria regras, pergunta o que não sabe | ✅ pronto |
 | 8 | **Painel de administração** (só o dono): usuários, famílias, uso da IA — sem dado financeiro | ✅ pronto |
-| 9 | Próximos: PWA (ícone no celular), backup automático, troca de senha, sair de todos os dispositivos | 📋 backlog |
+| 9 | **LGPD**: aceite no cadastro, aviso de privacidade, exportar e apagar os próprios dados ([IA-RESPONSAVEL.md](IA-RESPONSAVEL.md)) | ✅ pronto |
+| 10 | Próximos: backup automático, troca de senha estando logado, sair de todos os dispositivos | 📋 backlog |
 
 ---
 
@@ -53,9 +58,10 @@ depender do PC de casa ligado. Tudo no plano gratuito.
   expiração** (5 GB), com TLS por certificado público (`tls=true` no DSN, sem arquivo de CA).
 - Alternativa: **Aiven for MySQL** (MySQL 8 "de verdade", free, 1 GB). Precisa do certificado da
   CA: cole o PEM em `MYSQL_CA` e use `tls=jarvis` no DSN.
-- **Atenção:** o schema foi testado no MySQL 8.4, não no TiDB. As migrations usam recursos que o
-  TiDB suporta (chave estrangeira, `ALTER ... ADD COLUMN AFTER`, várias alterações num `ALTER`),
-  mas se alguma falhar na primeira subida, o log do Render mostra qual — me mande o erro.
+- **Atenção:** a CI testa no MySQL 8.4, e o TiDB tem diferenças. Duas já apareceram na primeira
+  subida e foram corrigidas: coluna e índice no mesmo `ALTER` (o TiDB não indexa coluna criada no
+  mesmo comando) e a collation `utf8mb4_bin`, que deixava a busca sensível a maiúsculas. Migration
+  nova: um comando por alteração, e conferir o log do Render na subida.
 
 ### IA: continua grátis
 | Provedor | Plano grátis | Observação |
@@ -155,8 +161,9 @@ já criou com os mesmos ids. Não versione esse arquivo: ele tem os seus gastos.
 
 ## Segurança e LGPD na nuvem
 - Revisão de segurança antes do deploy, com achados e correções: [SEGURANCA.md](SEGURANCA.md).
-- Os dados financeiros saem do seu PC para servidores de terceiros (Render e TiDB, nos EUA). Para
-  o piloto com outras famílias, isso precisa estar no termo de consentimento (relatório C1, seção 8).
+- Os dados financeiros saem do seu PC para servidores de terceiros (Render e TiDB, nos EUA). Isso
+  está no aviso de privacidade (`/privacidade`) e no texto da caixa de aceite do cadastro; o que é
+  guardado, para quem vai e como apagar está em [IA-RESPONSAVEL.md](IA-RESPONSAVEL.md).
 - Chave da Groq, DSN e token ficam só nas variáveis de ambiente do Render, nunca no git.
 - HTTPS obrigatório (o Render dá o certificado); o cookie de sessão só trafega em HTTPS.
 - Cabeçalhos de segurança em toda resposta (`nosniff`, `X-Frame-Options: DENY`, HSTS em HTTPS).

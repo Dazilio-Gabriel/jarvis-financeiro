@@ -55,6 +55,9 @@ type Resposta struct {
 	Tokens      int        `json:"tokens"`
 	Rodadas     int        `json:"rodadas"`
 	Acoes       []Proposta `json:"acoes"` // mudancas sugeridas, aplicadas so com o clique do usuario
+	// o JSON que cada ferramenta devolveu ao modelo. So para o eval conferir se todo valor da
+	// resposta saiu de uma consulta; nunca vai para o navegador.
+	Saidas []string `json:"-"`
 }
 
 // Perguntar roda o laco de tool calling: o modelo pede ferramentas, o backend executa
@@ -94,6 +97,7 @@ func (a *Assistente) Perguntar(ctx context.Context, paHist []Turno, pcPerg strin
 			} else {
 				lcSaid = executar(ctx, a.fonte, loCham.Function.Name, loCham.Function.Arguments)
 			}
+			loResp.Saidas = append(loResp.Saidas, lcSaid)
 			laMens = append(laMens, Mensagem{Role: "tool", ToolCallID: loCham.ID, Content: lcSaid})
 		}
 	}

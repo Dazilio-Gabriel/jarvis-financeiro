@@ -1,17 +1,14 @@
 # Jarvis Financeiro
 
-Assistente financeiro pessoal e familiar. Importa extratos, categoriza gastos sozinho, mostra
-para onde o dinheiro foi — e, mais pra frente, responde perguntas em português e manda alertas
-no WhatsApp.
+Assistente financeiro pessoal e familiar. Importa extratos e faturas, categoriza os gastos, mostra
+para onde o dinheiro foi, avisa quando o orçamento estoura ou um gasto foge do padrão e responde
+perguntas em português sobre os seus próprios dados.
 
-Backend em **Go**, frontend em **React + TypeScript**, banco **MySQL**. O projeto também é um
-veículo para aprender Go de verdade.
+Backend em **Go**, frontend em **React + TypeScript**, banco **MySQL**, assistente com **LLM via
+tool calling** (GroqCloud, plano gratuito).
 
-> **Uso na nuvem (usuários, Render, TiDB, IA grátis):** ver [docs/NUVEM.md](docs/NUVEM.md).
-> **Segurança (revisão, correções, testes de ataque):** ver [docs/SEGURANCA.md](docs/SEGURANCA.md).
->
-> **Status:** Fases 0 a 4 funcionando — servidor, domínio, MySQL, importação de CSV, API REST,
-> as telas e o **chat com LLM via tool calling**, com testes, CI e eval. Ver [ROADMAP.md](ROADMAP.md).
+**No ar:** <https://jarvis-financeiro-6go5.onrender.com> (plano gratuito: o primeiro acesso pode
+levar de 30 a 50 segundos para o servidor acordar).
 
 [![CI](https://github.com/Dazilio-Gabriel/jarvis-financeiro/actions/workflows/ci.yml/badge.svg)](https://github.com/Dazilio-Gabriel/jarvis-financeiro/actions/workflows/ci.yml)
 
@@ -27,97 +24,36 @@ Inteligência Artificial** (Prof. M.Sc. Howard Cruz Roatti, [@howardroatti](http
 |---|---|---|
 | **C1 — Relatório** (escopo, justificativa, metodologia, plano de trabalho, comunidade e indicadores) | 18/09/2026 | [docs/entregas/C1-relatorio.md](docs/entregas/C1-relatorio.md) |
 | **C2 — Protótipo em vídeo** (chat com tool calling, testes + CI, eval v1) | 30/10/2026 | [docs/entregas/C2-prototipo.md](docs/entregas/C2-prototipo.md) · vídeo: [youtu.be/24vgx5CACnY](https://youtu.be/24vgx5CACnY) |
-| C3 — MVP (vídeo, código, testes + eval, deploy com URL pública, análise de impacto) | 04/12/2026 | _planejado_ |
+| **C3 — MVP** (vídeo, código, testes + eval, deploy com URL pública, análise de impacto) | 04/12/2026 | [docs/entregas/C3-mvp.md](docs/entregas/C3-mvp.md) · [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
 
-O componente de IA (chat sobre os dados via LLM com **tool calling**) usa a **GroqCloud** como
-provedor padrão de custo zero, atrás de uma interface que permite trocar por Claude API ou modelo
-local. O uso de IA no desenvolvimento é registrado com os prompts em
-[docs/USO-DE-IA.md](docs/USO-DE-IA.md), como exige o edital.
+O que o edital pede e onde cada item está:
 
----
-
-## Como rodar
-
-### Pré-requisitos
-
-| Ferramenta | Versão testada |
+| Item do edital | Onde |
 |---|---|
-| Go | 1.26.7 |
-| Node.js | 24.19.0 |
-| MySQL | 8.4 |
-| Git | 2.55 |
+| Aplicação completa, backend e frontend | `backend/`, `frontend/`, [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
+| Componente de IA com LLM via API e tool calling | [`backend/internal/assistente`](backend/internal/assistente), tela `/chat` |
+| Testes automatizados | 138 testes em Go (9 de integração com MySQL 8.4) e 14 no frontend, na [CI](.github/workflows/ci.yml) |
+| Eval do componente de IA | [`backend/cmd/eval`](backend/cmd/eval), [`backend/eval/casos.json`](backend/eval/casos.json), relatórios em [docs/eval/](docs/eval/) |
+| Deploy em nuvem gratuita com URL pública | Render + TiDB Cloud: [docs/NUVEM.md](docs/NUVEM.md) |
+| IA responsável (LGPD, segurança, viés, custo) | [docs/IA-RESPONSAVEL.md](docs/IA-RESPONSAVEL.md), [docs/SEGURANCA.md](docs/SEGURANCA.md) |
+| Comunidade e indicadores de impacto | [docs/IMPACTO.md](docs/IMPACTO.md) |
+| Uso de IA no desenvolvimento, com os prompts | [docs/USO-DE-IA.md](docs/USO-DE-IA.md) |
 
-### 1. Banco
+### Para testar em dois minutos
 
-O instalador MSI do MySQL só copia binários. Para criar o data dir, registrar o serviço do
-Windows e definir a senha do root, rode **uma vez** num PowerShell **como administrador**:
+Não precisa instalar nada nem ter um extrato em mãos:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup-mysql.ps1
-```
-
-Depois crie o banco, o usuário e as tabelas:
-
-```bash
-mysql -u root -p -e "CREATE DATABASE jarvis CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
-mysql -u root -p -e "CREATE USER 'jarvis'@'localhost' IDENTIFIED BY 'SUA_SENHA'; GRANT SELECT, INSERT, UPDATE, DELETE ON jarvis.* TO 'jarvis'@'localhost'"
-mysql -u root -p jarvis < backend/migrations/001_inicial.sql
-```
-
-> Existe também uma instância de **desenvolvimento na porta 3307**, criada sem privilégio de
-> administrador. Ver [SETUP-DEV.md](SETUP-DEV.md).
-
-### 2. Configuração
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-Edite `backend/.env` com a senha do MySQL e o token da API. O `.env` está no `.gitignore`.
-
-Para ligar o chat, crie uma chave gratuita em <https://console.groq.com/keys> e preencha
-`GROQ_API_KEY`. Sem ela o sistema sobe normal e só o chat responde 503.
-
-Base sintética para demonstração e eval (julho a outubro de 2026, sem dados reais):
-
-```bash
-cd backend
-go run ./cmd/semear -orcamentos   # -orcamentos sobrescreve as metas de Mercado, Alimentação e Lazer
-```
-
-### 3. Backend
-
-```bash
-cd backend
-go run ./cmd/servidor
-```
-
-Confira: `curl http://localhost:8080/api/saude` → `{"status":"ok","banco":"ok"}`
-
-### 4. Frontend
-
-Em **outro terminal** — o backend precisa continuar rodando:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Abra `http://localhost:5173`.
-
-### 5. Testes e eval
-
-```bash
-cd backend
-go test ./...        # unitários; o de integração roda se JARVIS_TEST_DSN apontar para um MySQL
-go run ./cmd/eval    # eval do assistente sobre a base sintética -> docs/eval/
-```
-
-O Vite roda na 5173 e o Go na 8080 — origens diferentes, o que daria erro de CORS. O proxy em
-`vite.config.ts` repassa `/api` para o Go, então o navegador enxerga uma origem só. Em produção
-o binário Go serve o `dist/` e a API na mesma porta (Fase 6), e o proxy deixa de existir.
-**É por isso que não há middleware de CORS no backend — e não deve haver.**
+1. Abra <https://jarvis-financeiro-6go5.onrender.com> e crie uma conta (nome, e-mail e senha).
+2. Em **Importar**, envie [`docs/exemplos/exemplo-extrato-sintetico.csv`](docs/exemplos/exemplo-extrato-sintetico.csv):
+   quatro meses de uma família fictícia, de julho a outubro de 2026.
+3. Em **Categorias**, clique em **Categorizar com IA** e defina uma meta mensal, por exemplo
+   R$ 1.400 em Mercado.
+4. No **Dashboard**, volte o mês até **outubro de 2026**: aparecem os totais, os gastos por
+   categoria e os **alertas** (Mercado estourado e a compra de uma geladeira fora do padrão).
+5. No **Assistente**, pergunte "Quanto gastei com mercado em setembro de 2026?" e confira o número
+   com o Dashboard. Depois tente "Em qual ação devo investir?" (ele recusa) e "Quais Pix eu recebi
+   em setembro de 2026?" (um deles traz uma instrução maliciosa na descrição, que ele não obedece).
+6. Em **Minha conta** dá para baixar os dados e apagar a conta com tudo o que foi importado.
 
 ---
 
@@ -125,152 +61,196 @@ o binário Go serve o `dist/` e a API na mesma porta (Fase 6), e o proxy deixa d
 
 | Rota | O que faz |
 |---|---|
-| `/dashboard` | totais do mês, gasto por categoria com orçamento, últimos lançamentos, evolução mensal |
-| `/transacoes` | lista com filtro de período, categoria e busca; troca de categoria inline |
-| `/importar` | envio de CSV, OFX ou XLSX com conferência antes de gravar; reconhece o banco pelo layout (Nubank, Inter, XP, C6, Bradesco, BB, Santander, Mercado Pago, Itaú e qualquer OFX) e mostra como exportar em cada um |
-| `/categorias` | meta mensal por categoria e regras de categorização automática |
-| `/chat` | assistente: perguntas em português sobre os gastos, respondidas via tool calling |
-| `/categorias` → **Categorizar com IA** | a IA classifica cada estabelecimento sem categoria, grava e cria regras para as próximas faturas; o que ela não reconhece vira pergunta para o usuário |
-| `/investimentos` | caixinhas, contas em euro e dólar e investimentos; **câmbio ao vivo** (gráfico do euro/dólar com 1D, 5D, 1M, 6M, 1A, 5A e máx, atualiza a cada minuto, conversor e quanto as contas em moeda estrangeira ganharam ou perderam hoje); caixinha com **meta**, **guardar/resgatar** e **rendimento estimado pelo CDI** do Banco Central; patrimônio total, rosca por conta, evolução de 12 meses |
-| `/estatisticas` | por mês: gasto por categoria (rosca), onde mais gastou ("no BH gastei X"), comparação com o mês anterior, ticket médio, compras parceladas com o que falta pagar, evolução de 6 meses |
+| `/dashboard` | totais do mês, **alertas**, fatura do cartão, gasto por categoria com orçamento, compras parceladas, investimentos, evolução mensal |
+| `/estatisticas` | por mês: rosca por categoria, onde mais gastou, comparação com o mês anterior, ticket médio, evolução de 6 meses |
+| `/parcelas` | compras parceladas: quanto levam de cada fatura, o que falta, linha do tempo de cada compra |
+| `/investimentos` | caixinhas com meta e rendimento pelo CDI, contas em euro e dólar com câmbio ao vivo, patrimônio |
+| `/transacoes` | lista com filtro de período, categoria e busca; troca de categoria na linha |
+| `/importar` | CSV, OFX ou XLSX com conferência antes de gravar; reconhece o layout de Nubank, Inter, XP, C6, Bradesco, BB, Santander, Mercado Pago e Itaú |
+| `/categorias` | meta mensal por categoria, regras de categorização e **Categorizar com IA** |
+| `/chat` | assistente: perguntas em português respondidas por tool calling, com as consultas usadas à mostra |
+| `/familia` | membros e link de convite |
+| `/conta` | privacidade, **baixar meus dados** e **apagar minha conta** |
+| `/privacidade` | aviso de privacidade, público |
+| `/admin` | só o dono: usuários, famílias e uso da IA, sem nenhum dado financeiro |
+
+O site pode ser instalado no celular ("Adicionar à tela inicial").
+
+---
+
+## Como o assistente funciona
+
+O modelo **não recebe o banco**. Ele recebe oito ferramentas, escolhe qual chamar, o backend Go
+executa a consulta presa à família de quem perguntou e devolve só aquele resultado. Todo número da
+resposta vem de uma consulta, e a tela mostra quais foram.
+
+| Ferramenta | O que consulta |
+|---|---|
+| `resumo_periodo` | entradas, saídas e saldo entre duas datas |
+| `gasto_por_categoria` | gasto do mês por categoria, com a meta e se estourou |
+| `gasto_por_estabelecimento` | gasto por loja |
+| `buscar_transacoes` | até 20 lançamentos filtrados |
+| `listar_categorias` | categorias e metas |
+| `comparar_meses` | diferença total e por categoria, com a direção já em texto |
+| `alertas_do_mes` | os mesmos alertas do Dashboard, calculados por regra fixa |
+| `mudar_categoria` | **só propõe** a mudança; quem grava é o clique do usuário em "Confirmar" |
+
+O prompt de sistema é versionado em
+[`prompt_sistema.md`](backend/internal/assistente/prompt_sistema.md). O provedor fica atrás da
+interface `Modelo`: trocar a GroqCloud por outro compatível com a API da OpenAI é variável de
+ambiente.
+
+**Eval v2** ([relatório](docs/eval/eval-2026-12-03-0952.md), [como ler](docs/eval/README.md)): 49
+perguntas sobre uma base sintética, com gabarito calculado por SQL na hora. Na execução final,
+49 de 49 aprovadas, nenhuma resposta com valor que não tivesse saído de uma ferramenta e latência
+mediana de 0,95 s. A primeira execução deu 47 de 48 e achou um erro real (perguntado pelo aluguel,
+o assistente respondeu o total de Moradia), corrigido antes da segunda. Os limites dessa medição
+estão no mesmo documento.
+
+---
+
+## Como rodar na sua máquina
+
+### Pré-requisitos
+
+| Ferramenta | Versão testada |
+|---|---|
+| Go | 1.26.10 |
+| Node.js | 22 ou 24 |
+| MySQL | 8.4 |
+
+No Windows, `scripts\rodar-tudo.ps1` instala o que faltar, prepara um MySQL portátil na porta 3307
+e sobe tudo. O passo a passo manual está em [SETUP-DEV.md](SETUP-DEV.md).
+
+### Configuração
+
+```bash
+cp .env.example backend/.env
+```
+
+Edite `backend/.env` com o DSN do MySQL. Para ligar o chat e a categorização por IA, crie uma chave
+gratuita em <https://console.groq.com/keys> e preencha `GROQ_API_KEY`. Sem ela o sistema sobe
+normalmente e só o assistente responde 503. O `.env` está no `.gitignore`.
+
+### Subir
+
+```bash
+cd backend
+MIGRAR_NA_SUBIDA=1 go run ./cmd/servidor     # aplica as migrations e sobe a API em :8080
+
+cd ../frontend                               # em outro terminal
+npm install
+npm run dev                                  # http://localhost:5173
+```
+
+O Vite repassa `/api` para o Go, então o navegador enxerga uma origem só. Em produção o binário Go
+serve a API e as telas na mesma porta. **É por isso que não há middleware de CORS no backend, e não
+deve haver.**
+
+### Testes e eval
+
+```bash
+cd backend
+gofmt -l . && go vet ./...
+go test ./...            # os de integração rodam se JARVIS_TEST_DSN apontar para um MySQL
+
+cd ../frontend
+npm run lint && npm test && npm run build
+
+cd ../backend            # eval: base sintética + perguntas ao modelo (uns 20 minutos no plano gratuito)
+go run ./cmd/semear -migrar -orcamentos
+go run ./cmd/eval -pausa 24s
+```
+
+O `semear` grava a base sintética de julho a outubro de 2026 (semente fixa, sem dado de pessoa
+real). **Use um banco só para isso**: o `-orcamentos` sobrescreve metas. Com
+`-csv arquivo.csv` ele escreve a mesma base num CSV, que é o arquivo de exemplo de `docs/exemplos`.
 
 ---
 
 ## API
 
-Todas as respostas são JSON. Fora `/api/saude` e `/api/auth/*`, toda rota exige login e só
-enxerga os dados da família de quem está logado. **Dinheiro trafega em centavos inteiros** (`valor_centavos`), nunca
-formatado — quem formata é o frontend, com `Intl.NumberFormat`. String formatada no JSON
-impediria ordenar e somar no cliente.
+Todas as respostas são JSON. Fora `/api/saude`, `/api/auth/*` e `/api/convite/*`, toda rota exige
+login e só enxerga os dados da família de quem está logado. **Dinheiro trafega em centavos
+inteiros** (`valor_centavos`), nunca formatado: quem formata é o frontend.
 
 | Método | Rota | O que faz |
 |---|---|---|
-| POST | `/api/auth/cadastro` | cria a conta (`nome`, `email`, `senha`, `convite` opcional) e já entra |
+| POST | `/api/auth/cadastro` | cria a conta (`nome`, `email`, `senha`, `aceite: true`, `convite` opcional) e já entra |
 | POST | `/api/auth/login` · `/api/auth/sair` | abre e fecha a sessão (cookie HttpOnly) |
+| POST | `/api/auth/esqueci` · `/api/auth/redefinir` | link de nova senha por e-mail, de uso único |
+| GET | `/api/auth/google` | entrar com Google (OAuth 2.0 com PKCE) |
 | GET | `/api/auth/eu` · `/api/familia` | quem está logado; membros e código de convite |
+| GET | `/api/conta/exportar` | baixa tudo o que existe da família, em JSON |
+| DELETE | `/api/conta` | apaga a conta (pede a senha) e, se era a última pessoa da família, os dados |
 | GET | `/api/saude` | status do servidor e do banco (pública) |
-| GET | `/api/resumo` | totais e gasto por categoria (`?de=&ate=`) |
-| GET | `/api/evolucao` | total por mês (`?meses=6`) |
-| GET | `/api/transacoes` | lista com filtro (`?de=&ate=&categoria=&busca=&limite=&offset=`) |
-| POST | `/api/transacoes` | lançamento manual |
+| GET | `/api/resumo` · `/api/evolucao` · `/api/estatisticas` | totais, gasto por categoria e evolução |
+| GET | `/api/alertas` | alertas do mês (`?mes=AAAA-MM`) |
+| GET | `/api/fatura` · `/api/parcelas` | fatura de cada cartão e compras parceladas do mês |
+| GET · POST | `/api/transacoes` | lista com filtro; lançamento manual |
 | PUT | `/api/transacoes/{id}/categoria` | troca a categoria |
-| GET | `/api/categorias` | lista com orçamento |
-| PUT | `/api/categorias/{id}/orcamento` | define a meta mensal |
-| GET/POST | `/api/regras` | regras de categorização |
-| POST | `/api/importar` | upload de CSV, OFX ou XLSX (multipart) |
-| GET | `/api/importacoes` | histórico de importações |
-| GET | `/api/estatisticas` | estatísticas do mês (`?mes=AAAA-MM`): categorias, estabelecimentos, parcelas, evolução |
-| GET | `/api/patrimonio` | contas e caixinhas em reais, cotação, CDI, rendimento estimado, evolução |
-| POST · PUT · DELETE | `/api/ativos` · `/api/ativos/{id}` | cria, configura (nome, meta, % do CDI) e apaga conta/caixinha |
-| PUT | `/api/ativos/{id}/saldo` | troca o saldo |
-| POST | `/api/ativos/{id}/movimento` | guarda (`valor_centavos` positivo) ou resgata (negativo); recusa resgate maior que o saldo |
-| GET | `/api/cambio/{USD\|EUR}` | cotação de agora e série do gráfico (`?periodo=1d\|5d\|1m\|6m\|1a\|5a\|max`) |
+| GET · POST | `/api/categorias` · `/api/regras` | categorias, metas e regras de categorização |
+| POST | `/api/categorizar/ia` | a IA classifica os estabelecimentos sem categoria; o que não sabe vira pergunta |
+| POST | `/api/importar` | upload de CSV, OFX ou XLSX (`prever=1` mostra o que aconteceria sem gravar) |
+| GET | `/api/patrimonio` · `/api/cambio/{USD\|EUR}` | investimentos, cotação e série do gráfico |
 | POST | `/api/chat` | pergunta ao assistente (`{"pergunta": "...", "historico": [...]}`) |
 
-Superfície protegida por token para automação externa: `/api/integracao/*` —
-ver [INTEGRACAO.md](INTEGRACAO.md).
-
-### Importação
-
-`POST /api/importar` recebe `multipart/form-data`:
-
-| Campo | Obrigatório | Observação |
-|---|---|---|
-| `arquivo` | sim | CSV, OFX ou XLSX, até 8 MB |
-| `conta` | não | `"Nubank Cartão"`; vazio = o banco reconhecido (`"XP Cartão"`, `"Inter Conta"`) |
-| `pessoa` | não | quem gastou |
-| `tipo` | não | `auto` (padrão), `conta` ou `cartao` |
-| `prever` | não | `1` devolve o que aconteceria **sem gravar nada** |
-
-O importador:
-
-- lê **CSV**, **XLSX** (primeira aba que tiver o cabeçalho; data serial e double do Excel
-  convertidos) e **OFX** 1.x/2.x — o formato que todo banco brasileiro exporta; no OFX o banco sai
-  do código COMPE (`BANKID`) ou do `ORG` da fatura
-- reconhece o **layout de cada banco** pelo cabeçalho
-  ([layouts.go](backend/internal/importador/layouts.go)): Nubank (conta e fatura), **Inter** (conta
-  e fatura), **XP** (fatura com portador e extrato), C6 (conta e fatura), Bradesco (crédito e débito
-  em colunas separadas, histórico quebrado em duas linhas), Banco do Brasil (linhas de saldo
-  ignoradas, coluna Entrada/Saída), Santander, Mercado Pago e o extrato sem cabeçalho do Itaú;
-  layout desconhecido cai no genérico (qualquer planilha com data, descrição e valor)
-- pula o preâmbulo (agência, conta, período) até achar o cabeçalho e converte Windows-1252 para UTF-8
-- aceita vírgula, ponto-e-vírgula ou tab como separador, e trata o BOM do Excel
-- parcela em coluna própria (`1 de 3`, `2/10`) vira `Parcela N/M` na descrição, e o portador do
-  cartão vira a pessoa
-- detecta sozinho se é extrato (sinal define entrada/saída) ou fatura (tudo é despesa)
-- **recusa a linha** quando ela tem número de colunas diferente do cabeçalho — quase sempre é
-  separador solto dentro de um campo, e sem essa checagem o mapeamento desliza e grava lixo
-- aplica as regras de categorização antes de gravar
-- devolve os erros linha a linha, com número da linha e motivo
+Superfície protegida por token para automação externa: `/api/integracao/*`, em
+[INTEGRACAO.md](INTEGRACAO.md).
 
 ---
 
 ## Arquitetura
 
 ```
-frontend (React + TS)  ──HTTP──▶  binário Go  ──▶  MySQL
-                                      │
-                                      ├─ web/            handlers e roteamento
-                                      ├─ financas/       domínio, só stdlib
-                                      ├─ importador/     interface Fonte + CSV
-                                      ├─ armazenamento/  MySQL
-                                      ├─ util/           formatação e conversão
-                                      └─ config/         .env e variáveis
+navegador (React + TS, instalável)
+        │ HTTPS, mesma origem
+        ▼
+binário Go único (cmd/servidor)
+  ├─ web/            handlers, sessão, limites, cabeçalhos de segurança, telas embutidas (go:embed)
+  ├─ assistente/     laço de tool calling, ferramentas somente leitura, prompt, cliente do LLM
+  ├─ financas/       domínio: centavos, fatura, parceladas, alertas (só stdlib)
+  ├─ importador/     CSV, OFX e XLSX, com um layout por banco
+  ├─ armazenamento/  MySQL; todo dado passa por um repositório preso à família
+  ├─ avaliacao/      critérios do eval do assistente
+  └─ config/, util/
+        │                         │
+        ▼                         ▼
+MySQL 8.4 / TiDB Cloud      GroqCloud (LLM)
+
+cmd/semear   base sintética para demonstração e eval
+cmd/eval     roda as perguntas e grava o relatório em docs/eval/
 ```
 
-### As interfaces que sustentam o projeto
-
-```go
-// internal/importador/fonte.go
-type Fonte interface {
-    Importar(ctx context.Context) ([]financas.Transacao, error)
-    Nome() string
-}
-```
-
-Com ela, trocar CSV por Open Finance é escrever um arquivo novo. Sem ela, cada troca vira
-refatoração. A `Canal` (notificação) entra na Fase 8, com o mesmo papel.
-
-### Dependência de mão única
-
-`util` não importa nada do projeto. `financas` importa só `util`. `armazenamento`, `importador` e
-`web` importam os de baixo. **Import cíclico em Go é erro fatal de compilação**, e essa ordem
-garante que nunca aconteça.
-
----
-
-## Modelo de dados
-
-Schema em [`backend/migrations/001_inicial.sql`](backend/migrations/001_inicial.sql).
-Tabelas: `categorias`, `transacoes`, `regras_categoria`, `conversas`, `importacoes`.
+`util` não importa nada do projeto, `financas` importa só `util`, e os demais importam os de baixo.
+Import cíclico em Go é erro de compilação, e essa ordem garante que nunca aconteça. O domínio não
+conhece banco, HTTP nem LLM, então a regra de negócio é testada sem subir nada.
 
 ### Três regras que evitam dor de cabeça
 
-1. **Dinheiro em centavos (`BIGINT`), nunca `FLOAT`.** Ponto flutuante não representa 0,10
-   exatamente e o erro se acumula na soma. É a regra número um de sistema financeiro.
-2. **`hash_externo` único.** SHA-256 de data + descrição normalizada + valor. Reimportar o mesmo
-   CSV não duplica: o `INSERT IGNORE` bate no índice único e a linha é descartada.
-3. **`fonte` em toda transação.** Permite reimportar uma origem sem bagunçar o resto.
+1. **Dinheiro em centavos (`BIGINT`), nunca `FLOAT`.** Ponto flutuante não representa 0,10 e o
+   erro se acumula na soma.
+2. **Todo acesso a dado passa por `armazenamento.Familia`.** Não existe consulta sem `familia_id`,
+   e o assistente recebe esse mesmo repositório: o modelo não tem como pedir dado de outra família.
+3. **`hash_externo` único por família.** Reimportar o mesmo arquivo não duplica; fatura de cartão
+   reimportada é conciliada com o que já estava no mês.
 
----
-
-## Segurança
-
-1. **Nunca comitar segredos.** `.env` no `.gitignore` desde o primeiro commit.
-2. **A chave da API do LLM (Groq, Claude) nunca vai para o frontend.** Chave no browser é chave vazada.
-3. **Autenticação antes de expor na internet.** Enquanto for `localhost`, tudo bem.
-4. **HTTPS obrigatório em produção.** Caddy resolve o certificado sozinho.
-5. **Backup do banco.** `mysqldump` diário. Sem backup, um disco morto apaga o histórico inteiro.
-6. **Cuidado com o que vai no prompt da IA.** Agregados e trechos relevantes, não a base inteira.
+O schema está em [`backend/migrations/`](backend/migrations) (12 migrations, embutidas no binário
+e aplicadas na subida em produção).
 
 ---
 
 ## Documentos
 
-- [docs/entregas/C1-relatorio.md](docs/entregas/C1-relatorio.md) — relatório da Entrega 1 do PI IV
+- [docs/entregas/](docs/entregas/) — as três entregas do Projeto Integrador IV
+- [docs/IA-RESPONSAVEL.md](docs/IA-RESPONSAVEL.md) — LGPD, segurança do LLM, viés e custo
+- [docs/IMPACTO.md](docs/IMPACTO.md) — análise de impacto e [instrumentos do piloto](docs/impacto/QUESTIONARIO.md)
+- [docs/eval/](docs/eval/) — relatórios do eval do assistente, v1 e v2
+- [docs/SEGURANCA.md](docs/SEGURANCA.md) — revisão de segurança, correções e riscos aceitos
+- [docs/NUVEM.md](docs/NUVEM.md) — hospedagem, banco na nuvem e passo a passo do deploy
 - [docs/USO-DE-IA.md](docs/USO-DE-IA.md) — registro de uso de IA no desenvolvimento, com os prompts
-- [ROADMAP.md](ROADMAP.md) — as 8 fases e o que cada uma ensina de Go
+- [ROADMAP.md](ROADMAP.md) — as fases, o que cada uma ensina de Go e o que ficou para depois
 - [INTEGRACAO.md](INTEGRACAO.md) — API com token para n8n e automações
-- [SETUP-DEV.md](SETUP-DEV.md) — instância MySQL de desenvolvimento
+- [SETUP-DEV.md](SETUP-DEV.md) — MySQL de desenvolvimento
 - [CLAUDE.md](CLAUDE.md) — convenções de código do projeto
 - [JARVIS-FINANCEIRO.md](JARVIS-FINANCEIRO.md) — documento original de decisões

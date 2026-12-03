@@ -39,6 +39,31 @@ que ficou como risco aceito. Revisão em 30/10/2026.
   quando o navegador manda `Sec-Fetch-Site` (que página nenhuma consegue forjar), vale ele; a
   `Origin` só é usada em navegador antigo.
 
+## Conta, privacidade e alertas (entrega C3, dezembro de 2026)
+
+- **Apagar a conta** (`DELETE /api/conta`) é a única rota que destrói dado em massa, então pede a
+  senha de novo: sessão roubada ou esquecida aberta não basta. Senha errada conta nos mesmos
+  limites do login (por IP e por conta). Conta do Google, sem senha, confirma digitando o próprio
+  e-mail. A conta do `DONO_EMAIL` não sai pela tela: ela guarda a família 1 e o painel
+  (`TestApagarContaExigeASenhaDeNovo`, `TestApagarContaContaTentativaDeSenha`,
+  `TestContaDoAdministradorNaoSeApagaPelaTela`).
+- **Apagar é por tabela, numa transação**, sem depender de `ON DELETE CASCADE` (o TiDB só aplica em
+  versão recente). O teste de integração confere tabela por tabela e que a outra família fica
+  intacta (`TestIntegracaoApagarConta`). Tabela nova com `familia_id` precisa entrar nos dois.
+- **Exportar os dados** (`GET /api/conta/exportar`) devolve só a família da sessão, com
+  `Cache-Control: no-store` e limite de 10 por hora por usuário, porque lê a base inteira dela.
+- **Conta nova pelo Google só com o aceite** do aviso de privacidade: o aceite viaja no cookie do
+  fluxo, `HttpOnly`, e não num parâmetro que a volta do Google pudesse trazer forjado
+  (`TestGoogleSoCriaContaComOAceite`).
+- **Alertas** (`GET /api/alertas`) usam o mesmo repositório preso à família; a rota está no teste
+  que garante 401 sem login (`TestRotaProtegidaSemLoginDevolve401`).
+- **Lançamento repetido pela integração** responde 409 em vez de 500: o reenvio de uma automação
+  não duplica gasto nem derruba o fluxo dela.
+- `react-router` atualizado para 7.18.7 (`npm audit`: 0 vulnerabilidades em 03/12/2026).
+
+Os riscos específicos do modelo de linguagem (prompt injection, agência, alucinação, consumo) e a
+parte de LGPD estão em [IA-RESPONSAVEL.md](IA-RESPONSAVEL.md).
+
 ## O que já estava certo (conferido pelos revisores)
 
 - **SQL injection:** toda consulta é parametrizada (`?`); nenhum valor do usuário é concatenado no
@@ -73,4 +98,5 @@ A proteção é **não mandar ao navegador nada que não seja do próprio usuár
   schema estabilizar: usuário só de leitura/escrita para a aplicação e outro para migrations.
 - Limites de tentativa ficam em memória (uma instância). Com mais de uma, ir para o banco.
 - Imagens Docker por tag (não por digest); o Dependabot acompanha as atualizações.
-- Ainda faltam: sair de uma família, trocar senha, "sair de todos os dispositivos", 2FA.
+- Ainda faltam: sair de uma família sem apagar a conta, trocar a senha estando logado (hoje só pelo
+  "esqueci minha senha"), "sair de todos os dispositivos", 2FA.

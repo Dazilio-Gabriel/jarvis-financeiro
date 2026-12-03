@@ -3183,6 +3183,13 @@ code {
   font-size: 13.5px;
 }
 
+/* o cartao e uma coluna flex: sem isto o botao estica na largura toda */
+.conta-acao {
+  align-self: flex-start;
+  width: fit-content;
+  text-decoration: none;
+}
+
 .conta-perigo {
   border-color: color-mix(in srgb, var(--bad) 35%, transparent);
 }

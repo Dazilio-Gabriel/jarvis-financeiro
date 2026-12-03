@@ -643,11 +643,13 @@ func (f *Familia) EvolucaoMensal(ctx context.Context, pnMese int) ([]financas.Re
 // ============================================================ IMPORTACOES
 
 func (f *Familia) RegistrarImportacao(ctx context.Context, poImpo *financas.Importacao) error {
+	// a hora vai do servidor (fuso de Brasilia), e nao do DEFAULT do banco: o TiDB na nuvem marca
+	// em UTC e a tela mostrava a importacao 3 horas adiantada
 	loRes, err := f.db.ExecContext(ctx, `
-		INSERT INTO importacoes (familia_id, arquivo, fonte, conta, total_linhas, importadas, duplicadas, com_erro)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO importacoes (familia_id, arquivo, fonte, conta, total_linhas, importadas, duplicadas, com_erro, criado_em)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		f.id, poImpo.Arquivo, poImpo.Fonte, poImpo.Conta,
-		poImpo.TotalLinhas, poImpo.Importadas, poImpo.Duplicadas, poImpo.ComErro)
+		poImpo.TotalLinhas, poImpo.Importadas, poImpo.Duplicadas, poImpo.ComErro, time.Now())
 	if err != nil {
 		return fmt.Errorf("registrar importacao: %w", err)
 	}

@@ -18,10 +18,10 @@ por trás estiverem certos.
 | **2** | Importador de CSV com deduplicação | ✅ pronto |
 | **3** | API REST + telas | ✅ pronto |
 | **4** | Chat com LLM via tool calling (Groq, Claude ou local) | ✅ pronto (C2) — testes, CI e eval v1 |
-| **5** | Painel e orçamento refinados | 🟨 parcial — orçamento e gráfico já existem |
-| **6** | `go:embed` + PWA | 🟨 binário único com as telas embutidas pronto; PWA falta |
-| **7** | Deploy, autenticação, Open Finance | 🟨 usuários/famílias prontos; Dockerfile + render.yaml prontos ([docs/NUVEM.md](docs/NUVEM.md)); falta criar as contas; Open Finance fora |
-| **8** | WhatsApp | ⬜ |
+| **5** | Painel e orçamento refinados | ✅ pronto (C3) — estatísticas, parceladas, fatura do cartão, investimentos e **alertas** de orçamento e de gasto fora do padrão |
+| **6** | `go:embed` + PWA | ✅ pronto (C3) — binário único com as telas embutidas e app instalável no celular (manifest; sem cache offline, de propósito) |
+| **7** | Deploy, autenticação, Open Finance | ✅ no ar em <https://jarvis-financeiro-6go5.onrender.com> (Render + TiDB Cloud), com usuários, famílias, Google, recuperação de senha e LGPD ([docs/NUVEM.md](docs/NUVEM.md)); Open Finance fora do MVP |
+| **8** | WhatsApp | ⬜ fora do MVP; os alertas existem dentro da aplicação |
 
 **Fora do roadmap original, já feito:** superfície `/api/integracao/*` protegida por token,
 pronta para o n8n — ver [INTEGRACAO.md](INTEGRACAO.md).
@@ -32,10 +32,23 @@ pronta para o n8n — ver [INTEGRACAO.md](INTEGRACAO.md).
 |---|---|---|---|
 | **C1 — Relatório** | 18/09/2026 | 0 a 3 prontas | [Relatório](docs/entregas/C1-relatorio.md), repositório organizado, professor colaborador |
 | **C2 — Protótipo (vídeo)** | 30/10/2026 | 4 | Chat com tool calling funcionando, testes unitários/integração, eval v1, CI |
-| **C3 — MVP (vídeo + código + deploy)** | 04/12/2026 | 5, 6 e 7 (sem Open Finance) | Autenticação, binário único, deploy free tier com URL pública, eval v2, alertas, análise de impacto |
+| **C3 — MVP (vídeo + código + deploy)** | 04/12/2026 | 5, 6 e 7 (sem Open Finance) | [Documento da entrega](docs/entregas/C3-mvp.md): autenticação, binário único, deploy free tier com URL pública, eval v2, alertas, LGPD, [análise de impacto](docs/IMPACTO.md) e [IA responsável](docs/IA-RESPONSAVEL.md) |
 
 WhatsApp (Fase 8) e Open Finance (parte da Fase 7) ficam **fora do MVP da disciplina**; o
 cronograma semanal está na seção 9 do relatório.
+
+### O que ficou para depois do MVP
+
+Em ordem do que mais falta a quem usa, não do que é mais interessante de programar:
+
+1. **Piloto com famílias** usando os [instrumentos prontos](docs/impacto/QUESTIONARIO.md): sem ele,
+   usabilidade e percepção de controle seguem sem medição.
+2. **Registrar quando a categoria foi corrigida à mão**, para medir a taxa de correção (indicador I3).
+3. **Detector de assinatura recorrente e de aumento silencioso** de preço.
+4. **Alertas fora da aplicação** (e-mail primeiro; WhatsApp depende de servidor 24/7).
+5. **Previsão de fim de mês** e metas de economia.
+6. **Mascarar nomes de pessoas** nas descrições antes de mandar ao modelo.
+7. Open Finance, trocar a senha estando logado, sair de uma família, 2FA.
 
 ---
 

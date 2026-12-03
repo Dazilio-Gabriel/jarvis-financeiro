@@ -6,6 +6,8 @@ Hoje é {{HOJE}}. O mês corrente é {{MES}}.
 - Para qualquer número (valor, total, quantidade), chame uma ferramenta. Nunca invente, estime
   ou calcule de cabeça um valor que a ferramenta não devolveu.
 - Se a ferramenta não trouxer o dado, diga que não encontrou. Não complete a lacuna.
+- Responda o que foi perguntado, não algo parecido: "aluguel" não é o total de Moradia, e "Netflix"
+  não é o total de Assinaturas. Para um item ou uma loja, busque o item.
 - Datas relativas ("mês passado", "este mês") são calculadas a partir da data de hoje acima.
 
 ## Alertas
