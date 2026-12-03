@@ -19,7 +19,9 @@ type Usuario struct {
 	Nome        string
 	Email       string
 	FamiliaNome string
-	Convite     string // codigo para outra pessoa entrar na mesma familia
+	Convite     string     // codigo para outra pessoa entrar na mesma familia
+	ConsentiuEm *time.Time // aceite do aviso de privacidade no cadastro; nil = conta anterior a ele
+	TemSenha    bool       // false = conta criada pelo Google, sem senha propria
 }
 
 var (
@@ -28,6 +30,7 @@ var (
 	ErrNaoEncontrado   = errors.New("nao encontrado")
 	ErrSessaoExpirada  = errors.New("sessao expirada ou inexistente")
 	ErrLinkInvalido    = errors.New("link de nova senha invalido, usado ou vencido")
+	ErrSemAceite       = errors.New("conta inexistente; criar exige o aceite do aviso de privacidade")
 	codigoDuplicadoSQL = uint16(1062)
 	alfabetoConvite    = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // sem 0/O/1/I: codigo e lido em voz alta
 	categoriasIniciais = []struct{ nome, cor string }{      // mesmas cores da migration 009
@@ -75,9 +78,10 @@ func (m *MySQL) criarUsuario(ctx context.Context, pcNome, pcMail, pcHash, pcGoog
 	if pcGoog != "" {
 		loGoog = pcGoog
 	}
+	// a conta so nasce pela tela que mostra o aviso de privacidade: criar e consentir sao o mesmo ato
 	loRes, err := loTx.ExecContext(ctx,
-		`INSERT INTO usuarios (familia_id, nome, email, senha_hash, google_sub) VALUES (?, ?, ?, ?, ?)`,
-		lnFami, pcNome, pcMail, pcHash, loGoog)
+		`INSERT INTO usuarios (familia_id, nome, email, senha_hash, google_sub, consentiu_em) VALUES (?, ?, ?, ?, ?, ?)`,
+		lnFami, pcNome, pcMail, pcHash, loGoog, time.Now())
 	var loErMy *mysql.MySQLError
 	if errors.As(err, &loErMy) && loErMy.Number == codigoDuplicadoSQL {
 		return Usuario{}, ErrEmailEmUso
@@ -121,7 +125,9 @@ func escolherFamilia(ctx context.Context, poTx *sql.Tx, pcNome, pcConv string, l
 // EntrarComGoogle acha ou cria o usuario de uma conta Google com e-mail verificado.
 // Ordem: mesma conta Google ja ligada > mesmo e-mail (liga a conta; o Google garantiu que a
 // pessoa e dona do e-mail) > usuario novo, com a mesma regra de familia do cadastro.
-func (m *MySQL) EntrarComGoogle(ctx context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono bool) (Usuario, error) {
+// llCria diz se a pessoa aceitou o aviso de privacidade neste fluxo: sem ele, quem ja tem conta
+// entra normalmente e quem nao tem recebe ErrSemAceite em vez de ganhar uma conta sem consentir.
+func (m *MySQL) EntrarComGoogle(ctx context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono, llCria bool) (Usuario, error) {
 	var lnID int64
 	err := m.db.QueryRowContext(ctx, `SELECT id FROM usuarios WHERE google_sub = ?`, pcGoog).Scan(&lnID)
 	if err == nil {
@@ -140,6 +146,9 @@ func (m *MySQL) EntrarComGoogle(ctx context.Context, pcGoog, pcMail, pcNome, pcC
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return Usuario{}, err
+	}
+	if !llCria {
+		return Usuario{}, ErrSemAceite
 	}
 	return m.criarUsuario(ctx, pcNome, pcMail, "", pcGoog, pcConv, llDono)
 }
@@ -192,10 +201,11 @@ func (m *MySQL) SenhaDoEmail(ctx context.Context, pcMail string) (Usuario, strin
 func (m *MySQL) usuarioPorID(ctx context.Context, pnID int64) (Usuario, error) {
 	var loUsua Usuario
 	err := m.db.QueryRowContext(ctx, `
-		SELECT u.id, u.familia_id, u.nome, u.email, f.nome, f.codigo_convite
+		SELECT u.id, u.familia_id, u.nome, u.email, f.nome, f.codigo_convite, u.consentiu_em, u.senha_hash <> ''
 		FROM usuarios u JOIN familias f ON f.id = u.familia_id
 		WHERE u.id = ?`, pnID).
-		Scan(&loUsua.ID, &loUsua.FamiliaID, &loUsua.Nome, &loUsua.Email, &loUsua.FamiliaNome, &loUsua.Convite)
+		Scan(&loUsua.ID, &loUsua.FamiliaID, &loUsua.Nome, &loUsua.Email, &loUsua.FamiliaNome, &loUsua.Convite,
+			&loUsua.ConsentiuEm, &loUsua.TemSenha)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Usuario{}, ErrNaoEncontrado
 	}

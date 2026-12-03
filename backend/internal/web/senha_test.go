@@ -30,7 +30,7 @@ func servidorComEmail(t *testing.T) (*Servidor, *authFalso, *carteiroFalso) {
 	loServ.ComEmail(loCart, "https://jarvis.exemplo/")
 	loServ.fundo = func(pfFunc func()) { pfFunc() }
 	if loRec := pedir(loServ, http.MethodPost, "/api/auth/cadastro",
-		`{"nome":"Bia Souza","email":"bia@exemplo.com","senha":"senha-antiga-1"}`, ""); loRec.Code != http.StatusCreated {
+		`{"nome":"Bia Souza","email":"bia@exemplo.com","senha":"senha-antiga-1","aceite":true}`, ""); loRec.Code != http.StatusCreated {
 		t.Fatalf("cadastro: %d %s", loRec.Code, loRec.Body)
 	}
 	return loServ, loAuth, loCart

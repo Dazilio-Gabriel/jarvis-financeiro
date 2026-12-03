@@ -65,10 +65,15 @@ func (s *Servidor) irParaGoogle(w http.ResponseWriter, r *http.Request) {
 	if !oReConvite.MatchString(lcConv) {
 		lcConv = "" // so codigo no formato certo entra no cookie
 	}
+	// a tela so manda aceite=1 com a caixa do aviso de privacidade marcada (aba "criar conta")
+	lcAcei := ""
+	if r.URL.Query().Get("aceite") == "1" {
+		lcAcei = "1"
+	}
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     cCookieOAuth,
-		Value:    lcEsta + "." + lcVeri + "." + lcConv,
+		Value:    lcEsta + "." + lcVeri + "." + lcConv + "." + lcAcei,
 		Path:     "/api/auth/google",
 		MaxAge:   600,
 		HttpOnly: true,
@@ -108,12 +113,12 @@ func (s *Servidor) retornoGoogle(w http.ResponseWriter, r *http.Request) {
 		falhar("expirou", nil)
 		return
 	}
-	laPart := strings.SplitN(loCook.Value, ".", 3)
-	if len(laPart) != 3 {
+	laPart := strings.Split(loCook.Value, ".")
+	if len(laPart) != 4 {
 		falhar("expirou", nil)
 		return
 	}
-	lcEsta, lcVeri, lcConv := laPart[0], laPart[1], laPart[2]
+	lcEsta, lcVeri, lcConv, llAcei := laPart[0], laPart[1], laPart[2], laPart[3] == "1"
 
 	loQuer := r.URL.Query()
 	if loQuer.Get("error") != "" {
@@ -147,9 +152,14 @@ func (s *Servidor) retornoGoogle(w http.ResponseWriter, r *http.Request) {
 	if lcNome == "" {
 		lcNome, _, _ = strings.Cut(lcMail, "@")
 	}
-	loUsua, err := s.auth.EntrarComGoogle(ctx, loCont.Sub, lcMail, lcNome, lcConv, s.podeSerDono(lcMail))
+	loUsua, err := s.auth.EntrarComGoogle(ctx, loCont.Sub, lcMail, lcNome, lcConv, s.podeSerDono(lcMail), llAcei)
 	if errors.Is(err, armazenamento.ErrConviteInvalido) {
 		falhar("convite", nil)
+		return
+	}
+	// primeira vez com este Google e sem o aceite: nao nasce conta por baixo do pano (LGPD)
+	if errors.Is(err, armazenamento.ErrSemAceite) {
+		falhar("sem-conta", nil)
 		return
 	}
 	if err != nil {

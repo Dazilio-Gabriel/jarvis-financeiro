@@ -34,6 +34,7 @@ type Servidor struct {
 	limEsqu   *limitador                         // pedidos de "esqueci a senha" por IP
 	limEnvi   *limitador                         // e-mails de nova senha por conta
 	limRede   *limitador                         // links de nova senha errados por IP
+	limExpo   *limitador                         // exportacoes dos proprios dados por usuario
 	producao  bool                               // HTTPS garantido pela hospedagem: cookie Secure e HSTS sempre
 	donoMail  string                             // unico e-mail que pode assumir a familia 1
 	catIA     assistente.ModeloJSON              // nil = "Categorizar com IA" desligado
@@ -52,7 +53,8 @@ func NovoServidor(poRepo *armazenamento.MySQL, pcToke string) *Servidor {
 		limLogi: novoLimitador(10, 15*time.Minute), limMail: novoLimitador(10, 15*time.Minute),
 		limCada: novoLimitador(10, time.Hour), limConv: novoLimitador(30, time.Hour),
 		limChat: novoLimitador(40, time.Hour), limEsqu: novoLimitador(10, time.Hour),
-		limEnvi: novoLimitador(3, time.Hour), limRede: novoLimitador(20, time.Hour), cotacao: novoAwesomeAPI(),
+		limEnvi: novoLimitador(3, time.Hour), limRede: novoLimitador(20, time.Hour),
+		limExpo: novoLimitador(10, time.Hour), cotacao: novoAwesomeAPI(),
 		serie: novoHistoricoCambio(), cdi: novoBCBCDI()}
 	if poRepo != nil {
 		loServ.auth = poRepo
@@ -100,6 +102,8 @@ func (s *Servidor) Rotas() http.Handler {
 	loPriv.HandleFunc("GET /api/familia", s.familia)
 	loPriv.HandleFunc("POST /api/familia/convite", s.novoConvite)
 	loPriv.HandleFunc("GET /api/admin/painel", s.exigirAdmin(s.painelAdmin))
+	loPriv.HandleFunc("GET /api/conta/exportar", s.exportarConta)
+	loPriv.HandleFunc("DELETE /api/conta", s.apagarConta)
 
 	loPriv.HandleFunc("GET /api/categorias", s.listarCategorias)
 	loPriv.HandleFunc("POST /api/categorias", s.criarCategoria)
@@ -139,7 +143,7 @@ func (s *Servidor) Rotas() http.Handler {
 	loPriv.HandleFunc("GET /api/importacoes", s.listarImportacoes)
 
 	loProt := s.exigirLogin(loPriv)
-	for _, lcRota := range []string{"/api/auth/eu", "/api/admin/", "/api/familia", "/api/familia/", "/api/categorias", "/api/categorias/",
+	for _, lcRota := range []string{"/api/auth/eu", "/api/admin/", "/api/conta", "/api/conta/", "/api/familia", "/api/familia/", "/api/categorias", "/api/categorias/",
 		"/api/regras", "/api/regras/", "/api/categorizar/", "/api/transacoes", "/api/transacoes/", "/api/resumo", "/api/evolucao",
 		"/api/estatisticas", "/api/alertas", "/api/parcelas", "/api/parcelas/", "/api/fatura", "/api/patrimonio", "/api/ativos", "/api/ativos/", "/api/cambio/", "/api/chat", "/api/importar", "/api/importacoes"} {
 		loMux.Handle(lcRota, loProt)

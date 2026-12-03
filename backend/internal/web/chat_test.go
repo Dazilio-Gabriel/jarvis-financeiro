@@ -39,6 +39,7 @@ type authFalso struct {
 	google   string
 	usoIA    int
 	redef    map[string]redefFalsa // hash do token de nova senha
+	apagados []int64               // contas apagadas pela propria pessoa
 }
 
 type redefFalsa struct {
@@ -59,13 +60,16 @@ func (a *authFalso) FamiliaDoConvite(_ context.Context, pcConv string) (string, 
 	return "", armazenamento.ErrConviteInvalido
 }
 
-func (a *authFalso) EntrarComGoogle(_ context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono bool) (armazenamento.Usuario, error) {
+func (a *authFalso) EntrarComGoogle(_ context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono, llCria bool) (armazenamento.Usuario, error) {
 	a.dono = llDono
 	if pcConv != "" && pcConv != "CONVITE123" {
 		return armazenamento.Usuario{}, armazenamento.ErrConviteInvalido
 	}
 	if loUsua, llExis := a.usuarios[pcMail]; llExis {
 		return loUsua, nil
+	}
+	if !llCria {
+		return armazenamento.Usuario{}, armazenamento.ErrSemAceite
 	}
 	loUsua := armazenamento.Usuario{ID: int64(len(a.usuarios) + 2), FamiliaID: 30, Nome: pcNome, Email: pcMail}
 	a.usuarios[pcMail] = loUsua
@@ -162,6 +166,24 @@ func (a *authFalso) Membros(context.Context, int64) ([]armazenamento.Usuario, er
 	return nil, nil
 }
 
+// ApagarConta tira o usuario e as sessoes dele; a familia "some" quando ele era o unico nela
+func (a *authFalso) ApagarConta(_ context.Context, pnUsua int64) (bool, error) {
+	llSozi := true
+	for lcMail, loUsua := range a.usuarios {
+		if loUsua.ID == pnUsua {
+			delete(a.usuarios, lcMail)
+			delete(a.senhas, lcMail)
+			a.apagados = append(a.apagados, pnUsua)
+		}
+	}
+	for lcHash, loUsua := range a.sessoes {
+		if loUsua.ID == pnUsua {
+			delete(a.sessoes, lcHash)
+		}
+	}
+	return llSozi, nil
+}
+
 // servidorTeste: MySQL vazio (sem conexao) basta, porque os handlers testados aqui so
 // montam o escopo da familia e nao chegam a consultar o banco
 func servidorTeste(poFals *assistenteFalso) (*Servidor, *authFalso) {
@@ -192,7 +214,7 @@ func TestRotaProtegidaSemLoginDevolve401(t *testing.T) {
 	// rota nova fora da lista de prefixos protegidos do Rotas() da 404 mesmo logado: toda rota entra aqui
 	for _, lcRota := range []string{"/api/chat", "/api/transacoes", "/api/estatisticas", "/api/auth/eu",
 		"/api/parcelas", "PUT /api/parcelas/1/categoria", "DELETE /api/parcelas/1/repetidas", "/api/fatura",
-		"/api/alertas"} {
+		"/api/alertas", "/api/conta/exportar", "DELETE /api/conta"} {
 		lcMeto := http.MethodGet
 		if lcRota == "/api/chat" {
 			lcMeto = http.MethodPost
@@ -281,10 +303,12 @@ func TestCadastroLoginSair(t *testing.T) {
 	loServ, loAuth := servidorTeste(nil)
 
 	casos := map[string]string{
-		"sem nome":       `{"nome":"","email":"a@b.com","senha":"12345678"}`,
-		"email invalido": `{"nome":"Ana","email":"nao-e-email","senha":"12345678"}`,
-		"senha curta":    `{"nome":"Ana","email":"a@b.com","senha":"123"}`,
-		"convite errado": `{"nome":"Ana","email":"a@b.com","senha":"12345678","convite":"XXX"}`,
+		"sem nome":       `{"nome":"","email":"a@b.com","senha":"12345678","aceite":true}`,
+		"email invalido": `{"nome":"Ana","email":"nao-e-email","senha":"12345678","aceite":true}`,
+		"senha curta":    `{"nome":"Ana","email":"a@b.com","senha":"123","aceite":true}`,
+		"sem aceite":     `{"nome":"Ana","email":"a@b.com","senha":"12345678"}`,
+		"aceite falso":   `{"nome":"Ana","email":"a@b.com","senha":"12345678","aceite":false}`,
+		"convite errado": `{"nome":"Ana","email":"a@b.com","senha":"12345678","aceite":true,"convite":"XXX"}`,
 	}
 	for lcNome, lcCorp := range casos {
 		if loRec := pedir(loServ, http.MethodPost, "/api/auth/cadastro", lcCorp, ""); loRec.Code != http.StatusBadRequest {
@@ -293,7 +317,7 @@ func TestCadastroLoginSair(t *testing.T) {
 	}
 
 	loRec := pedir(loServ, http.MethodPost, "/api/auth/cadastro",
-		`{"nome":"Bia","email":" Bia@Exemplo.com ","senha":"senha-forte-1"}`, "")
+		`{"nome":"Bia","email":" Bia@Exemplo.com ","senha":"senha-forte-1","aceite":true}`, "")
 	if loRec.Code != http.StatusCreated {
 		t.Fatalf("cadastro: %d %s", loRec.Code, loRec.Body)
 	}
@@ -306,7 +330,7 @@ func TestCadastroLoginSair(t *testing.T) {
 	}
 
 	if loRec := pedir(loServ, http.MethodPost, "/api/auth/cadastro",
-		`{"nome":"Bia","email":"bia@exemplo.com","senha":"outra-senha"}`, ""); loRec.Code != http.StatusConflict {
+		`{"nome":"Bia","email":"bia@exemplo.com","senha":"outra-senha","aceite":true}`, ""); loRec.Code != http.StatusConflict {
 		t.Errorf("e-mail repetido: status %d", loRec.Code)
 	}
 
@@ -337,7 +361,7 @@ func TestCadastroLoginSair(t *testing.T) {
 
 func TestLoginCertoNaoGastaLimite(t *testing.T) {
 	loServ, _ := servidorTeste(nil)
-	pedir(loServ, http.MethodPost, "/api/auth/cadastro", `{"nome":"Lia","email":"lia@x.com","senha":"senha-da-lia"}`, "")
+	pedir(loServ, http.MethodPost, "/api/auth/cadastro", `{"nome":"Lia","email":"lia@x.com","senha":"senha-da-lia","aceite":true}`, "")
 	for range 15 {
 		if loRec := pedir(loServ, http.MethodPost, "/api/auth/login", `{"email":"lia@x.com","senha":"senha-da-lia"}`, ""); loRec.Code != http.StatusOK {
 			t.Fatalf("login certo bloqueado: %d", loRec.Code)
@@ -384,7 +408,7 @@ func TestSoODonoAssumeAFamilia1(t *testing.T) {
 		loServ, loAuth := servidorTeste(nil)
 		loServ.ComProducao(c.producao, c.dono)
 		pedir(loServ, http.MethodPost, "/api/auth/cadastro",
-			`{"nome":"X","email":"`+c.email+`","senha":"senha-qualquer"}`, "")
+			`{"nome":"X","email":"`+c.email+`","senha":"senha-qualquer","aceite":true}`, "")
 		if loAuth.dono != c.podeAssumir {
 			t.Errorf("%s: podeAssumir = %v, esperado %v", c.nome, loAuth.dono, c.podeAssumir)
 		}
@@ -409,7 +433,7 @@ func TestCabecalhosConviteECookieEmProducao(t *testing.T) {
 	}
 
 	// em producao o cookie e Secure mesmo sem X-Forwarded-Proto
-	loRec = pedir(loServ, http.MethodPost, "/api/auth/cadastro", `{"nome":"Y","email":"y@x.com","senha":"senha-qualquer"}`, "")
+	loRec = pedir(loServ, http.MethodPost, "/api/auth/cadastro", `{"nome":"Y","email":"y@x.com","senha":"senha-qualquer","aceite":true}`, "")
 	if loCook := loRec.Result().Cookies(); len(loCook) != 1 || !loCook[0].Secure {
 		t.Errorf("cookie em producao sem Secure: %+v", loCook)
 	}

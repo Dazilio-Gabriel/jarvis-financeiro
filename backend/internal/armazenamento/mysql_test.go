@@ -252,15 +252,24 @@ func TestIntegracaoGooglePainel(t *testing.T) {
 	})
 
 	// mesmo e-mail verificado pelo Google: liga a conta existente em vez de criar outra
-	loGoog, err := loRepo.EntrarComGoogle(ctx, "sub-"+lcMail, lcMail, "Outro Nome", "", false)
+	loGoog, err := loRepo.EntrarComGoogle(ctx, "sub-"+lcMail, lcMail, "Outro Nome", "", false, false)
 	if err != nil || loGoog.ID != loSenh.ID {
 		t.Fatalf("Google com e-mail existente: %+v, %v", loGoog, err)
 	}
 	// segunda vez entra pelo sub, mesmo que o e-mail mude no Google
-	loDeNo, err := loRepo.EntrarComGoogle(ctx, "sub-"+lcMail, "mudou-"+lcMail, "X", "", false)
+	loDeNo, err := loRepo.EntrarComGoogle(ctx, "sub-"+lcMail, "mudou-"+lcMail, "X", "", false, false)
 	if err != nil || loDeNo.ID != loSenh.ID {
 		t.Errorf("Google pelo sub: %+v, %v", loDeNo, err)
 	}
+	// Google que o sistema nunca viu, sem o aceite do aviso de privacidade: nao cria conta
+	if _, err := loRepo.EntrarComGoogle(ctx, "sub-novo-"+lcMail, "novo-"+lcMail, "Novo", "", false, false); !errors.Is(err, ErrSemAceite) {
+		t.Errorf("Google novo sem aceite: %v", err)
+	}
+	loNovo, err := loRepo.EntrarComGoogle(ctx, "sub-novo-"+lcMail, "novo-"+lcMail, "Novo", "", false, true)
+	if err != nil || loNovo.TemSenha || loNovo.ConsentiuEm == nil {
+		t.Errorf("Google novo com aceite: %+v, %v", loNovo, err)
+	}
+	t.Cleanup(func() { loRepo.ApagarConta(context.Background(), loNovo.ID) })
 
 	// tres categorias novas com a mesma cor: a normalizacao da uma cor para cada
 	loFami := loRepo.Familia(loSenh.FamiliaID)

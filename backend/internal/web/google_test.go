@@ -45,10 +45,16 @@ func servidorComGoogle(t *testing.T, pcPerf string) (*Servidor, *authFalso) {
 	return loServ, loAuth
 }
 
-// iniciar faz o primeiro passo (ir para o Google) e devolve o state e o cookie do fluxo
+// iniciar faz o primeiro passo (ir para o Google), com o aviso de privacidade aceito, e devolve o
+// state e o cookie do fluxo
 func iniciar(t *testing.T, poServ *Servidor) (string, *http.Cookie) {
 	t.Helper()
-	loRec := pedir(poServ, http.MethodGet, "/api/auth/google?convite=convite123", "", "")
+	return iniciarCom(t, poServ, "/api/auth/google?convite=convite123&aceite=1", ".CONVITE123.1")
+}
+
+func iniciarCom(t *testing.T, poServ *Servidor, pcRota, pcFimCookie string) (string, *http.Cookie) {
+	t.Helper()
+	loRec := pedir(poServ, http.MethodGet, pcRota, "", "")
 	if loRec.Code != http.StatusFound {
 		t.Fatalf("ir para o Google: %d", loRec.Code)
 	}
@@ -61,7 +67,7 @@ func iniciar(t *testing.T, poServ *Servidor) (string, *http.Cookie) {
 		t.Errorf("redirect_uri = %q", loQuer.Get("redirect_uri"))
 	}
 	loCook := loRec.Result().Cookies()
-	if len(loCook) != 1 || !loCook[0].HttpOnly || !strings.HasSuffix(loCook[0].Value, ".CONVITE123") {
+	if len(loCook) != 1 || !loCook[0].HttpOnly || !strings.HasSuffix(loCook[0].Value, pcFimCookie) {
 		t.Fatalf("cookie do fluxo = %+v", loCook)
 	}
 	return loQuer.Get("state"), loCook[0]
@@ -104,6 +110,42 @@ func TestEntrarComGoogle(t *testing.T) {
 	}
 	if loEu := pedir(loServ, http.MethodGet, "/api/auth/eu", "", lcSess); loEu.Code != http.StatusOK {
 		t.Errorf("sessao aberta pelo Google nao vale: %d", loEu.Code)
+	}
+}
+
+func TestGoogleSoCriaContaComOAceite(t *testing.T) {
+	loServ, loAuth := servidorComGoogle(t, `{"sub":"g-9","email":"nova@gmail.com","email_verified":true,"name":"Nova"}`)
+
+	// botao "entrar com Google" (sem a caixa do aviso): quem nao tem conta nao ganha uma sem consentir
+	lcEsta, loCook := iniciarCom(t, loServ, "/api/auth/google", "..")
+	loRec := voltar(loServ, "code=code-bom&state="+lcEsta, loCook)
+	if lcLoca := loRec.Header().Get("Location"); lcLoca != "/?erro_google=sem-conta" {
+		t.Fatalf("redirect = %q", lcLoca)
+	}
+	if len(loAuth.usuarios) != 0 {
+		t.Fatalf("conta criada sem o aceite: %v", loAuth.usuarios)
+	}
+	for _, loC := range loRec.Result().Cookies() {
+		if loC.Name == cCookie && loC.Value != "" {
+			t.Error("abriu sessao sem conta")
+		}
+	}
+
+	// aceite com outro valor na URL nao e o aceite da tela
+	lcEsta, loCook = iniciarCom(t, loServ, "/api/auth/google?aceite=true", "..")
+	voltar(loServ, "code=code-bom&state="+lcEsta, loCook)
+	if len(loAuth.usuarios) != 0 {
+		t.Fatal("aceite=true criou conta; so aceite=1 vale")
+	}
+
+	// com o aceite a conta nasce; depois disso o botao de entrar funciona sem marcar nada
+	lcEsta, loCook = iniciarCom(t, loServ, "/api/auth/google?aceite=1", "..1")
+	if loRec := voltar(loServ, "code=code-bom&state="+lcEsta, loCook); loRec.Header().Get("Location") != "/dashboard" {
+		t.Fatalf("com aceite: %s", loRec.Header().Get("Location"))
+	}
+	lcEsta, loCook = iniciarCom(t, loServ, "/api/auth/google", "..")
+	if loRec := voltar(loServ, "code=code-bom&state="+lcEsta, loCook); loRec.Header().Get("Location") != "/dashboard" {
+		t.Errorf("quem ja tem conta tem que entrar sem aceitar de novo: %s", loRec.Header().Get("Location"))
 	}
 }
 

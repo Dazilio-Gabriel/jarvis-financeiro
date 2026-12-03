@@ -13,6 +13,8 @@ const ERROS_GOOGLE: Record<string, string> = {
   'email-nao-verificado': 'Seu e-mail no Google não está verificado.',
   convite: 'Código de convite não encontrado.',
   desligado: 'Login com Google não está configurado neste servidor.',
+  'sem-conta':
+    'Ainda não há conta com esse Google. Vá em "criar conta", aceite o aviso de privacidade e clique em "criar conta com Google".',
   erro: 'Erro ao entrar com o Google. Tente de novo.',
 }
 
@@ -28,6 +30,8 @@ export default function Entrar({ aoEntrar }: { aoEntrar: (u: Usuario) => void })
     return motivo ? (ERROS_GOOGLE[motivo] ?? ERROS_GOOGLE.erro) : ''
   })
   const [enviando, setEnviando] = useState(false)
+  // LGPD: a conta so e criada depois de a pessoa dizer que leu o aviso de privacidade
+  const [aceite, setAceite] = useState(false)
   const [tela, setTela] = useState<Tela>(() => (location.pathname === '/redefinir-senha' ? 'redefinir' : 'login'))
   // null = ainda perguntando ao servidor o que esta ligado
   const [config, setConfig] = useState<{ google: boolean; email: boolean } | null>(null)
@@ -65,13 +69,17 @@ export default function Entrar({ aoEntrar }: { aoEntrar: (u: Usuario) => void })
       setErro('confirme que conhece quem enviou o convite, ou apague o código')
       return
     }
+    if (modo === 'cadastrar' && !aceite) {
+      setErro('para criar a conta é preciso aceitar o aviso de privacidade')
+      return
+    }
     setErro('')
     setEnviando(true)
     try {
       const u =
         modo === 'entrar'
           ? await entrar(email, senha)
-          : await cadastrar({ nome, email, senha, convite: convite.trim() || undefined })
+          : await cadastrar({ nome, email, senha, convite: convite.trim() || undefined, aceite })
       aoEntrar(u)
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : 'erro ao entrar')
@@ -211,6 +219,20 @@ export default function Entrar({ aoEntrar }: { aoEntrar: (u: Usuario) => void })
                 </div>
               )}
 
+              {modo === 'cadastrar' && (
+                <label className="confirma aceite">
+                  <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} />
+                  <span>
+                    Li o{' '}
+                    <a href="/privacidade" target="_blank" rel="noreferrer">
+                      aviso de privacidade
+                    </a>{' '}
+                    e concordo com o uso dos meus dados para organizar meus gastos, inclusive com o armazenamento em
+                    servidores nos Estados Unidos.
+                  </span>
+                </label>
+              )}
+
               {erro && <p className="entrar-erro">{erro}</p>}
 
               <button className="botao primario" disabled={enviando}>
@@ -226,11 +248,15 @@ export default function Entrar({ aoEntrar }: { aoEntrar: (u: Usuario) => void })
                 {/* link e nao fetch: o Google precisa da navegacao de pagina inteira */}
                 <a
                   className="botao google"
-                  href={`/api/auth/google${codigo && conviteConfirmado ? `?convite=${encodeURIComponent(codigo)}` : ''}`}
+                  href={linkGoogle(codigo && conviteConfirmado ? codigo : '', modo === 'cadastrar' && aceite)}
                   onClick={(e) => {
                     if (modo === 'cadastrar' && codigo && !conviteConfirmado) {
                       e.preventDefault()
                       setErro('confirme que conhece quem enviou o convite, ou apague o código')
+                    } else if (modo === 'cadastrar' && !aceite) {
+                      // o mesmo aceite vale para a conta criada pelo Google
+                      e.preventDefault()
+                      setErro('para criar a conta é preciso aceitar o aviso de privacidade')
                     }
                   }}
                 >
@@ -245,13 +271,25 @@ export default function Entrar({ aoEntrar }: { aoEntrar: (u: Usuario) => void })
             <p className="dica">
               {modo === 'cadastrar'
                 ? 'Sem convite, você ganha uma família nova. Com convite, compartilha os lançamentos de quem convidou.'
-                : 'Seus dados financeiros só aparecem para quem é da sua família.'}
+                : 'Seus dados financeiros só aparecem para quem é da sua família.'}{' '}
+              <a href="/privacidade" target="_blank" rel="noreferrer">
+                Aviso de privacidade
+              </a>
             </p>
           </>
         )}
       </div>
     </div>
   )
+}
+
+/** aceite=1 so vai quando a caixa do aviso esta marcada: sem ele o servidor nao cria conta nova. */
+function linkGoogle(convite: string, aceite: boolean) {
+  const q = new URLSearchParams()
+  if (convite) q.set('convite', convite)
+  if (aceite) q.set('aceite', '1')
+  const sufixo = q.toString()
+  return sufixo ? `/api/auth/google?${sufixo}` : '/api/auth/google'
 }
 
 const mensagem = (err: unknown, padrao: string) => (err instanceof Error ? err.message : padrao)

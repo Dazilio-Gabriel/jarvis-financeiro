@@ -14,6 +14,8 @@ import Investimentos from './paginas/Investimentos'
 import Entrar from './paginas/Entrar'
 import Familia from './paginas/Familia'
 import Admin from './paginas/Admin'
+import Conta from './paginas/Conta'
+import Privacidade from './paginas/Privacidade'
 import './App.css'
 
 type Conexao = 'carregando' | 'ok' | 'erro'
@@ -29,6 +31,7 @@ const MENU: Item[] = [
   { rota: '/categorias', icone: 'etiqueta', nome: 'Categorias', desc: 'orçamento e regras', grupo: 'Lançamentos' },
   { rota: '/chat', icone: 'brilho', nome: 'Assistente', desc: 'pergunte sobre os gastos', grupo: 'Inteligência' },
   { rota: '/familia', icone: 'pessoas', nome: 'Família', desc: 'membros e convite', grupo: 'Conta' },
+  { rota: '/conta', icone: 'cadeado', nome: 'Minha conta', desc: 'privacidade, exportar e apagar dados', grupo: 'Conta' },
 ]
 
 // so o dono ve; a API confere de novo (usuario comum que forcar a rota recebe 404)
@@ -39,7 +42,8 @@ export default function App() {
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined)
   const navegar = useNavigate()
   // o link do e-mail de nova senha abre a tela de troca mesmo com alguem logado neste navegador
-  const redefinindo = useLocation().pathname === '/redefinir-senha'
+  const caminho = useLocation().pathname
+  const redefinindo = caminho === '/redefinir-senha'
 
   useEffect(() => {
     const controle = new AbortController()
@@ -56,6 +60,9 @@ export default function App() {
       window.removeEventListener('jarvis:sessao-expirou', expirou)
     }
   }, [])
+
+  // publica: da para ler o aviso antes de ter conta, e sem esperar a conferencia da sessao
+  if (caminho === '/privacidade') return <Privacidade />
 
   if (usuario === undefined) {
     return (
@@ -252,6 +259,7 @@ function Logado({ usuario, aoSair }: { usuario: Usuario; aoSair: () => void }) {
               <Route path="/parcelas" element={<Parceladas />} />
               <Route path="/investimentos" element={<Investimentos />} />
               <Route path="/familia" element={<Familia />} />
+              <Route path="/conta" element={<Conta usuario={usuario} aoApagar={aoSair} />} />
               {usuario.admin && <Route path="/admin" element={<Admin />} />}
               <Route path="*" element={<NaoEncontrado />} />
             </Routes>
@@ -262,6 +270,10 @@ function Logado({ usuario, aoSair }: { usuario: Usuario; aoSair: () => void }) {
           <span>Jarvis Financeiro</span>
           <span>·</span>
           <span>Projeto Integrador IV · FAESA</span>
+          <span>·</span>
+          <a href="/privacidade" target="_blank" rel="noreferrer">
+            Privacidade
+          </a>
         </footer>
       </div>
     </div>

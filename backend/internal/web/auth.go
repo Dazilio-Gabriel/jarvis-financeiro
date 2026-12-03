@@ -32,7 +32,7 @@ type autenticador interface {
 	Cadastrar(ctx context.Context, pcNome, pcMail, pcHash, pcConv string, llDono bool) (armazenamento.Usuario, error)
 	FamiliaDoConvite(ctx context.Context, pcConv string) (string, error)
 	NovoConvite(ctx context.Context, pnFami int64) (string, error)
-	EntrarComGoogle(ctx context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono bool) (armazenamento.Usuario, error)
+	EntrarComGoogle(ctx context.Context, pcGoog, pcMail, pcNome, pcConv string, llDono, llCria bool) (armazenamento.Usuario, error)
 	RegistrarUsoIA(ctx context.Context, pnUsua int64, pnToke int) error
 	PainelAdmin(ctx context.Context) (armazenamento.Painel, error)
 	SenhaDoEmail(ctx context.Context, pcMail string) (armazenamento.Usuario, string, error)
@@ -42,6 +42,7 @@ type autenticador interface {
 	CriarRedefinicao(ctx context.Context, pnUsua int64, pcHash string, pdExpi time.Time) error
 	RedefinirSenha(ctx context.Context, pcHash, pcSenh string) (armazenamento.Usuario, error)
 	Membros(ctx context.Context, pnFami int64) ([]armazenamento.Usuario, error)
+	ApagarConta(ctx context.Context, pnUsua int64) (bool, error)
 }
 
 type chaveUsuario struct{}
@@ -147,11 +148,18 @@ type usuarioDTO struct {
 	Familia string `json:"familia"`
 	Convite string `json:"convite,omitempty"`
 	Admin   bool   `json:"admin,omitempty"` // so liga o menu; a rota confere de novo no servidor
+	// tela "Minha conta": quando aceitou o aviso de privacidade e como confirma o apagar a conta
+	ConsentiuEm string `json:"consentiu_em,omitempty"`
+	TemSenha    bool   `json:"tem_senha"`
 }
 
 func (s *Servidor) paraUsuarioDTO(poUsua armazenamento.Usuario) usuarioDTO {
-	return usuarioDTO{ID: poUsua.ID, Nome: poUsua.Nome, Email: poUsua.Email,
-		Familia: poUsua.FamiliaNome, Convite: poUsua.Convite, Admin: s.ehAdmin(poUsua)}
+	loDTO := usuarioDTO{ID: poUsua.ID, Nome: poUsua.Nome, Email: poUsua.Email,
+		Familia: poUsua.FamiliaNome, Convite: poUsua.Convite, Admin: s.ehAdmin(poUsua), TemSenha: poUsua.TemSenha}
+	if poUsua.ConsentiuEm != nil {
+		loDTO.ConsentiuEm = poUsua.ConsentiuEm.Format(time.RFC3339)
+	}
+	return loDTO
 }
 
 type pedidoAuth struct {
@@ -159,6 +167,7 @@ type pedidoAuth struct {
 	Email   string `json:"email"`
 	Senha   string `json:"senha"`
 	Convite string `json:"convite"`
+	Aceite  bool   `json:"aceite"` // leu e aceitou o aviso de privacidade (LGPD, art. 7o, I)
 }
 
 func lerPedidoAuth(w http.ResponseWriter, r *http.Request) (pedidoAuth, bool) {
@@ -185,6 +194,11 @@ func (s *Servidor) cadastrar(w http.ResponseWriter, r *http.Request) {
 	}
 	if loPedi.Nome == "" || len(loPedi.Nome) > 80 {
 		erroJSON(w, http.StatusBadRequest, "informe seu nome")
+		return
+	}
+	// sem o aceite nao ha base legal para guardar o extrato de ninguem; a tela marca, a API confere
+	if !loPedi.Aceite {
+		erroJSON(w, http.StatusBadRequest, "para criar a conta é preciso aceitar o aviso de privacidade")
 		return
 	}
 	if _, err := mail.ParseAddress(loPedi.Email); err != nil || len(loPedi.Email) > 190 {

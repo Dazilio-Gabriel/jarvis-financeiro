@@ -395,6 +395,8 @@ export type Usuario = {
   familia: string
   convite?: string
   admin?: boolean
+  consentiu_em?: string // quando aceitou o aviso de privacidade; ausente em conta antiga
+  tem_senha: boolean // false = conta criada pelo Google
 }
 
 export type Familia = {
@@ -414,8 +416,21 @@ export const buscarEu = (sinal?: AbortSignal) => pedir<Usuario>('/api/auth/eu', 
 
 export const entrar = (email: string, senha: string) => postarJSON<Usuario>('/api/auth/login', { email, senha })
 
-export const cadastrar = (dados: { nome: string; email: string; senha: string; convite?: string }) =>
+/** aceite: a pessoa marcou que leu o aviso de privacidade; sem ele o servidor recusa o cadastro. */
+export const cadastrar = (dados: { nome: string; email: string; senha: string; convite?: string; aceite: boolean }) =>
   postarJSON<Usuario>('/api/auth/cadastro', dados)
+
+/** Link do arquivo com tudo o que o sistema guarda da familia (download direto pelo navegador). */
+export const URL_EXPORTAR_DADOS = '/api/conta/exportar'
+
+/** Apaga a conta e, se era a ultima pessoa da familia, todos os dados. Conta com senha confirma
+ *  com a senha; conta do Google, digitando o proprio e-mail. */
+export const apagarConta = (confirma: { senha?: string; confirmacao?: string }) =>
+  pedir<{ ok: boolean; familia_apagada: boolean }>('/api/conta', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(confirma),
+  })
 
 export const sair = () => postarJSON<{ ok: boolean }>('/api/auth/sair', {})
 
