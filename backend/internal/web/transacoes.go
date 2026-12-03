@@ -2,10 +2,13 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/armazenamento"
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/financas"
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/importador"
 	"github.com/Dazilio-Gabriel/jarvis-financeiro/internal/util"
@@ -215,7 +218,21 @@ func (s *Servidor) criarTransacao(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := s.dados(r).Inserir(r.Context(), &loTran); err != nil {
+	// pessoa digitando: lancamento identico a outro e um segundo gasto e entra. Automacao (n8n):
+	// identico e a mesma chamada repetida, e recusar deixa o reenvio sem efeito colateral.
+	inserir := s.dados(r).InserirRepetindo
+	if strings.HasPrefix(r.URL.Path, "/api/integracao/") {
+		inserir = s.dados(r).Inserir
+	}
+	err := inserir(r.Context(), &loTran)
+	switch {
+	case errors.Is(err, armazenamento.ErrTransacaoRepetida):
+		erroJSON(w, http.StatusConflict, "já existe um lançamento com a mesma data, descrição e valor")
+		return
+	case errors.Is(err, armazenamento.ErrCategoriaAlheia):
+		erroJSON(w, http.StatusBadRequest, err.Error())
+		return
+	case err != nil:
 		erroInterno(w, err)
 		return
 	}

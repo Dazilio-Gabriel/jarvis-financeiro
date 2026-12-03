@@ -338,12 +338,35 @@ func (f *Familia) Inserir(ctx context.Context, poTran *financas.Transacao) error
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		f.id, poTran.Data, poTran.Referencia(), poTran.Descricao, int64(poTran.Valor), string(poTran.Tipo),
 		poTran.Natureza, loCate, poTran.Conta, poTran.Pessoa, poTran.Fonte, poTran.HashExterno)
+	var loErMy *mysql.MySQLError
+	if errors.As(err, &loErMy) && loErMy.Number == codigoDuplicadoSQL {
+		return ErrTransacaoRepetida
+	}
 	if err != nil {
 		return fmt.Errorf("inserir transacao: %w", err)
 	}
 
 	poTran.ID, _ = loRes.LastInsertId()
 	return nil
+}
+
+// ErrTransacaoRepetida: ja existe na familia um lancamento com a mesma data, descricao e valor
+var ErrTransacaoRepetida = errors.New("lançamento idêntico já existe")
+
+// quantos lancamentos identicos no mesmo dia a digitacao aceita antes de desconfiar de laco
+const nMaxOcorrencias = 20
+
+// InserirRepetindo grava mesmo que ja exista um identico: dois cafes iguais no mesmo dia sao dois
+// gastos de verdade. O segundo entra como ocorrencia "#2" no hash, como a importacao ja faz
+// dentro de um arquivo. E para a pessoa digitando; automacao usa Inserir, que recusa a repetida.
+func (f *Familia) InserirRepetindo(ctx context.Context, poTran *financas.Transacao) error {
+	for lnOcor := 1; lnOcor <= nMaxOcorrencias; lnOcor++ {
+		poTran.GerarHashN(lnOcor)
+		if err := f.Inserir(ctx, poTran); !errors.Is(err, ErrTransacaoRepetida) {
+			return err
+		}
+	}
+	return ErrTransacaoRepetida
 }
 
 func (f *Familia) Listar(ctx context.Context, poFilt financas.Filtro) ([]financas.Transacao, error) {
