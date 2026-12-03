@@ -5,6 +5,8 @@ import { linkCategoria, mesAtual, resumoAlertas, useBusca } from '../util'
 import { Cartao, Pill } from './Base'
 import Icone from './Icone'
 
+const EVENTO_ALERTAS = 'jarvis:alertas'
+
 const ICONE: Record<TipoAlerta, string> = {
   orcamento_estourado: 'triangulo',
   orcamento_perto: 'medidor',
@@ -15,6 +17,15 @@ const ICONE: Record<TipoAlerta, string> = {
 /** Avisos do mes no Dashboard. Sem alerta, o cartao nem aparece: tela limpa e o melhor "tudo certo". */
 export function CartaoAlertas({ mes, visao, indice = 0 }: { mes: string; visao: string; indice?: number }) {
   const [alertas] = useBusca((s) => buscarAlertas(mes, s), [mes, visao])
+
+  // o sino do topo mostra o mes corrente: aproveita esta resposta em vez de ficar com a de antes
+  // de uma importacao ou de uma meta nova
+  useEffect(() => {
+    if (alertas.fase === 'ok' && mes === mesAtual()) {
+      window.dispatchEvent(new CustomEvent<Alerta[]>(EVENTO_ALERTAS, { detail: alertas.dados.alertas }))
+    }
+  }, [alertas, mes])
+
   if (alertas.fase !== 'ok' || alertas.dados.alertas.length === 0) return null
 
   const lista = alertas.dados.alertas
@@ -64,14 +75,24 @@ function ItemAlerta({ alerta, mes }: { alerta: Alerta; mes: string }) {
 export function SinoAlertas() {
   // a visao (compra | fatura) muda o que conta no mes: o sino acompanha a escolha
   const [visao, setVisao] = useState(0)
+  // lista mais nova que a do proprio sino, mandada pelo cartao do Dashboard
+  const [doCartao, setDoCartao] = useState<Alerta[] | null>(null)
   useEffect(() => {
-    const mudou = () => setVisao((v) => v + 1)
+    const mudou = () => {
+      setDoCartao(null)
+      setVisao((v) => v + 1)
+    }
+    const chegou = (e: Event) => setDoCartao((e as CustomEvent<Alerta[]>).detail)
     window.addEventListener('jarvis:visao-mes', mudou)
-    return () => window.removeEventListener('jarvis:visao-mes', mudou)
+    window.addEventListener(EVENTO_ALERTAS, chegou)
+    return () => {
+      window.removeEventListener('jarvis:visao-mes', mudou)
+      window.removeEventListener(EVENTO_ALERTAS, chegou)
+    }
   }, [])
 
   const [alertas] = useBusca((s) => buscarAlertas(mesAtual(), s), [visao])
-  const lista = alertas.fase === 'ok' ? alertas.dados.alertas : []
+  const lista = doCartao ?? (alertas.fase === 'ok' ? alertas.dados.alertas : [])
   const graves = lista.some((a) => a.gravidade === 'alta')
   const rotulo = `${resumoAlertas(lista)} neste mês`
 

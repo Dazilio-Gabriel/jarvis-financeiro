@@ -152,6 +152,34 @@ func TestAlertaCompraAtipica(t *testing.T) {
 	}
 }
 
+func TestCompraEstornadaNoMesNaoViraAlerta(t *testing.T) {
+	laHist := []Transacao{
+		compra(4, "VIVO FIBRA", 10990), compra(4, "EDP ENERGIA", 21000), compra(4, "VIVO FIBRA", 10990),
+		compra(4, "EDP ENERGIA", 19500), compra(4, "CONDOMINIO", 30000),
+	}
+	loGela := compra(4, "MAGAZINE ELETRO", 289900)
+	loEsto := Transacao{Descricao: `Estorno de "Magazine Eletro"`, Valor: 289900, Tipo: Credito, Natureza: NatEstorno, CategoriaID: idc(4)}
+	// o estorno zerou Moradia no mes: o resumo nem lista a categoria (HAVING gasto > 0)
+	loAnte := resumoDe(ResumoCategoria{CategoriaID: idc(4), Nome: "Moradia", Total: 60000})
+
+	if laAler := Alertas(Resumo{}, []Resumo{loAnte}, []Transacao{loGela, loEsto}, laHist); len(laAler) != 0 {
+		t.Errorf("compra devolvida virou alerta: %v", tipos(laAler))
+	}
+
+	// duas geladeiras e um estorno so: uma delas continua sendo gasto, com o nome vindo do mes anterior
+	laAler := Alertas(Resumo{}, []Resumo{loAnte}, []Transacao{loGela, loGela, loEsto}, laHist)
+	if len(laAler) != 1 || laAler[0].Categoria != "Moradia" || laAler[0].Titulo != "Compra fora do padrão em Moradia" {
+		t.Errorf("alertas = %+v", laAler)
+	}
+
+	// categoria que nao aparece em resumo nenhum: titulo inteiro, nunca "em " solto
+	loSumi := compra(4, "LOJA NOVA", 289900)
+	laAler = Alertas(Resumo{}, nil, []Transacao{loSumi}, laHist)
+	if len(laAler) != 1 || laAler[0].Categoria == "" || strings.HasSuffix(laAler[0].Titulo, " ") {
+		t.Errorf("alertas = %+v", laAler)
+	}
+}
+
 func TestAlertasOrdemELimite(t *testing.T) {
 	// 10 categorias: 9 perto do limite e 1 estourada no fim da lista
 	laCate := []ResumoCategoria{}

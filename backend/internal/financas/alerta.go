@@ -58,7 +58,7 @@ type Alerta struct {
 func Alertas(poAtua Resumo, paAnte []Resumo, paTran, paHist []Transacao) []Alerta {
 	laAler := alertasOrcamento(poAtua)
 	laAler = append(laAler, alertasCategoriaAlta(poAtua, paAnte)...)
-	laAler = append(laAler, alertasCompraAtipica(poAtua, paTran, paHist)...)
+	laAler = append(laAler, alertasCompraAtipica(nomesCategoria(poAtua, paAnte), paTran, paHist)...)
 
 	// o mais grave em cima; entre iguais, o que mais passou da referencia
 	sort.SliceStable(laAler, func(i, j int) bool {
@@ -149,11 +149,13 @@ func alertasCategoriaAlta(poAtua Resumo, paAnte []Resumo) []Alerta {
 
 // alertasCompraAtipica acha a compra muito maior que o costume da categoria. Conta fixa (o
 // aluguel dentro de Moradia) nao entra: a mesma loja ja cobrou valor parecido antes.
-func alertasCompraAtipica(poAtua Resumo, paTran, paHist []Transacao) []Alerta {
-	loNome := map[int64]string{}
-	for _, loCate := range poAtua.PorCategoria {
-		if loCate.CategoriaID != nil {
-			loNome[*loCate.CategoriaID] = loCate.Nome
+func alertasCompraAtipica(poNome map[int64]string, paTran, paHist []Transacao) []Alerta {
+	// compra devolvida no mesmo mes nao e gasto: o estorno diz de qual loja e de quanto foi
+	loEsto := map[string][]Centavos{}
+	for _, loTran := range paTran {
+		if loTran.Natureza == NatEstorno {
+			lcLoja := LojaDoEstorno(loTran.Descricao)
+			loEsto[lcLoja] = append(loEsto[lcLoja], abs(loTran.Valor))
 		}
 	}
 
@@ -188,13 +190,21 @@ func alertasCompraAtipica(poAtua Resumo, paTran, paHist []Transacao) []Alerta {
 		if lnMedi <= 0 || lnValo < lnMedi*nAtipicaVezes {
 			continue
 		}
-		if int64(loLoja[NomeEstabelecimento(loTran.Descricao)])*100 >= int64(lnValo)*nRecorrentePct {
+		lcLoja := NomeEstabelecimento(loTran.Descricao)
+		if int64(loLoja[lcLoja])*100 >= int64(lnValo)*nRecorrentePct {
+			continue
+		}
+		if lnPos := slices.Index(loEsto[lcLoja], lnValo); lnPos >= 0 {
+			loEsto[lcLoja] = slices.Delete(loEsto[lcLoja], lnPos, lnPos+1) // um estorno cancela uma compra so
 			continue
 		}
 
 		lcCate := "Sem categoria"
 		if loTran.CategoriaID != nil {
-			lcCate = loNome[*loTran.CategoriaID]
+			// categoria apagada ou sem nome conhecido: melhor um nome neutro que um titulo cortado
+			if lcCate = poNome[*loTran.CategoriaID]; lcCate == "" {
+				lcCate = "Outra categoria"
+			}
 		}
 		laAler = append(laAler, Alerta{
 			Tipo: AlertaCompraAtipica, Gravidade: GravidadeMedia,
@@ -212,6 +222,27 @@ func alertasCompraAtipica(poAtua Resumo, paTran, paHist []Transacao) []Alerta {
 		laAler = laAler[:nMaxAtipicas]
 	}
 	return laAler
+}
+
+// nomesCategoria junta os nomes do mes e dos anteriores: o resumo so lista categoria com gasto
+// liquido positivo, e a compra estornada em parte pode ter zerado a dela neste mes
+func nomesCategoria(poAtua Resumo, paAnte []Resumo) map[int64]string {
+	loNome := map[int64]string{}
+	for _, loResu := range append([]Resumo{poAtua}, paAnte...) {
+		for _, loCate := range loResu.PorCategoria {
+			if loCate.CategoriaID != nil && loNome[*loCate.CategoriaID] == "" {
+				loNome[*loCate.CategoriaID] = loCate.Nome
+			}
+		}
+	}
+	return loNome
+}
+
+func abs(pnValo Centavos) Centavos {
+	if pnValo < 0 {
+		return -pnValo
+	}
+	return pnValo
 }
 
 // compraComum: saida de verdade (pagamento de fatura e estorno nao sao compra)
