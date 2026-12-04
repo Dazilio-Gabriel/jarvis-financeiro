@@ -492,7 +492,7 @@ Copie o bloco abaixo, preencha e adicione ao fim deste arquivo:
   - **Documentos:** `docs/entregas/C3-mvp.md`, `docs/IA-RESPONSAVEL.md`, `docs/IMPACTO.md`,
     `docs/impacto/QUESTIONARIO.md`, `docs/eval/README.md`, README e ROADMAP reescritos, SEGURANCA e
     NUVEM atualizados.
-  - **Vídeo da C3:** montado pelo Claude Code com Playwright sobre o **site publicado** (conta de
+  - **Vídeo da C3** ([youtu.be/ein36x4laVw](https://youtu.be/ein36x4laVw)): montado pelo Claude Code com Playwright sobre o **site publicado** (conta de
     demonstração criada na hora com o arquivo sintético e apagada na última cena), cartões em HTML,
     narração sintética (voz Microsoft Maria) e ffmpeg.
 - **O que o assistente errou ou deixou passar, e como apareceu:**

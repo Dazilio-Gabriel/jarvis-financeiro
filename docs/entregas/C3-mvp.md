@@ -6,7 +6,7 @@
 | **Professor** | M.Sc. Howard Cruz Roatti ([@howardroatti](https://github.com/howardroatti)) |
 | **Prazo** | 04/12/2026 |
 | **Site no ar** | <https://jarvis-financeiro-6go5.onrender.com> |
-| **Vídeo** | _(link do YouTube, a incluir depois da publicação)_ |
+| **Vídeo** | [https://youtu.be/ein36x4laVw](https://youtu.be/ein36x4laVw) |
 | **Repositório** | <https://github.com/Dazilio-Gabriel/jarvis-financeiro> |
 | **Integrantes** | Gabriel Dazilio Fanchiotti ([@Dazilio-Gabriel](https://github.com/Dazilio-Gabriel)) _(completar com os demais integrantes)_ |
 
@@ -32,7 +32,7 @@ Itens do plano (relatório C1, seção 5.1):
 | F5 | Lançamento manual e meta mensal por categoria | Pronto | `POST /api/transacoes`, `/categorias` |
 | F6 | Chat em português via LLM com tool calling | Pronto na C2; hoje com 8 ferramentas (seção 4.1) | `backend/internal/assistente`, tela `/chat` |
 | F7 | Categorização por IA das transações sem regra | Pronto; o que a IA não reconhece vira pergunta | `assistente/categorizar.go`, `/categorias` |
-| F8 | Testes automatizados com CI | Pronto; 144 testes em Go e 16 no frontend | seção 3 |
+| F8 | Testes automatizados com CI | Pronto; 148 testes em Go e 20 no frontend | seção 3 |
 | F9 | Harness de eval com métricas documentadas | **v2 nesta entrega**: 49 casos e regra de alucinação mais dura | seção 4 |
 | F10 | Autenticação e binário único com as telas embutidas | Pronto: senha com bcrypt, Google, recuperação por e-mail, famílias por convite | `backend/internal/web` |
 | F11 | Deploy em nuvem gratuita com URL pública | Pronto: Render + TiDB Cloud | seção 5 |
@@ -59,7 +59,7 @@ Fora do MVP, como previsto na C1: Open Finance, WhatsApp, recomendação de inve
   desenvolvimento foi direto na `main`, com a CI como barreira antes do deploy.
 - **Eval rodando a cada PR.** O eval roda sob demanda: custa uns 20 minutos da cota gratuita do
   modelo, e os relatórios ficam versionados em `docs/eval/`.
-- **Testes de componente no frontend** (telas, estados de carregamento e erro). Os 16 testes do
+- **Testes de componente no frontend** (telas, estados de carregamento e erro). Os 20 testes do
   frontend cobrem as funções puras; as telas foram conferidas no navegador.
 - **Alertas fora da aplicação** (e-mail): ficaram só dentro do site.
 
@@ -81,14 +81,14 @@ Fora do MVP, como previsto na C1: Open Finance, WhatsApp, recomendação de inve
 
 | Pacote | Testes | O que é testado |
 |---|---|---|
-| `financas` | 38 | centavos, fatura e conciliação, período da fatura (do dia 8 ao dia 7), parceladas, estatísticas, **regras de alerta em tabela** |
+| `financas` | 41 | centavos, fatura e conciliação, período da fatura (do dia 8 ao dia 7), parceladas, estatísticas, cores das categorias pelo gasto, **regras de alerta em tabela** |
 | `web` | 40 | login, sessão, limites de tentativa, CSRF, ataques pela URL, Google, recuperação de senha, chat, **conta (apagar, exportar, aceite)**, fatura, rotas protegidas |
 | `importador` | 21 | um caso por banco, CSV em Latin-1, OFX nos dois formatos, XLSX gerado no teste |
 | `assistente` | 16 | laço de tool calling com modelo falso, cada ferramenta, proposta que não grava, cliente do LLM contra servidor falso |
-| `armazenamento` | 13 | 10 de **integração com MySQL 8.4**: isolamento entre famílias, deduplicação, conciliação da fatura, saldo inicial da fatura, **apagar conta tabela por tabela**, lançamento repetido |
+| `armazenamento` | 14 | 11 de **integração com MySQL 8.4**: isolamento entre famílias, deduplicação, conciliação da fatura, saldo inicial da fatura, cores pelo gasto, **apagar conta tabela por tabela**, lançamento repetido |
 | `avaliacao` | 9 | os critérios do próprio eval, e a validade do arquivo de casos |
 | `util`, `cmd/semear` | 7 | conversão de valor e data; base sintética determinística; o CSV de exemplo passa pelo importador do site |
-| frontend (Vitest) | 16 | dinheiro em centavos, datas, meses atravessando o ano, ano bissexto, fatura aberta e período, links, resumo dos alertas |
+| frontend (Vitest) | 20 | dinheiro em centavos, datas, meses atravessando o ano, ano bissexto, fatura aberta e período, legenda e "Outras" dos gráficos, links, resumo dos alertas |
 
 A CI (GitHub Actions) roda a cada push: `gofmt`, `go vet`, `go test -race` com um MySQL 8.4 de
 verdade, o build da imagem Docker e, no frontend, lint, testes e build. **O Render só publica
@@ -210,6 +210,10 @@ Dois documentos próprios, porque cada afirmação precisa do arquivo e do teste
 Gravado no site publicado, com uma conta de demonstração criada na hora e o arquivo sintético do
 repositório. A última cena apaga essa conta pelo próprio site.
 
+Publicado em <https://youtu.be/ein36x4laVw>. Foi gravado em 03/12/2026, antes do valor exato da
+fatura no Dashboard e das cores por gasto: por isso cita 138 testes no backend e 14 no frontend,
+os números daquela hora (hoje são os da seção 3).
+
 | Bloco | O que mostra |
 |---|---|
 | Abertura e problema | o projeto e os dados de endividamento que o motivam |
@@ -231,7 +235,7 @@ repositório. A última cena apaga essa conta pelo próprio site.
 ```
 Entrega 3 — MVP — Jarvis Financeiro
 Site no ar: https://jarvis-financeiro-6go5.onrender.com
-Vídeo: <link do YouTube>
+Vídeo: https://youtu.be/ein36x4laVw
 Repositório: https://github.com/Dazilio-Gabriel/jarvis-financeiro
 Documento da entrega: https://github.com/Dazilio-Gabriel/jarvis-financeiro/blob/main/docs/entregas/C3-mvp.md
 Integrantes: <nomes>

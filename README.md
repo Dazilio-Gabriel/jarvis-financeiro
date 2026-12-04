@@ -24,7 +24,7 @@ Inteligência Artificial** (Prof. M.Sc. Howard Cruz Roatti, [@howardroatti](http
 |---|---|---|
 | **C1 — Relatório** (escopo, justificativa, metodologia, plano de trabalho, comunidade e indicadores) | 18/09/2026 | [docs/entregas/C1-relatorio.md](docs/entregas/C1-relatorio.md) |
 | **C2 — Protótipo em vídeo** (chat com tool calling, testes + CI, eval v1) | 30/10/2026 | [docs/entregas/C2-prototipo.md](docs/entregas/C2-prototipo.md) · vídeo: [youtu.be/24vgx5CACnY](https://youtu.be/24vgx5CACnY) |
-| **C3 — MVP** (vídeo, código, testes + eval, deploy com URL pública, análise de impacto) | 04/12/2026 | [docs/entregas/C3-mvp.md](docs/entregas/C3-mvp.md) · [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
+| **C3 — MVP** (vídeo, código, testes + eval, deploy com URL pública, análise de impacto) | 04/12/2026 | [docs/entregas/C3-mvp.md](docs/entregas/C3-mvp.md) · vídeo: [youtu.be/ein36x4laVw](https://youtu.be/ein36x4laVw) · [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
 
 O que o edital pede e onde cada item está:
 
@@ -32,7 +32,7 @@ O que o edital pede e onde cada item está:
 |---|---|
 | Aplicação completa, backend e frontend | `backend/`, `frontend/`, [site no ar](https://jarvis-financeiro-6go5.onrender.com) |
 | Componente de IA com LLM via API e tool calling | [`backend/internal/assistente`](backend/internal/assistente), tela `/chat` |
-| Testes automatizados | 144 testes em Go (10 de integração com MySQL 8.4) e 16 no frontend, na [CI](.github/workflows/ci.yml) |
+| Testes automatizados | 148 testes em Go (11 de integração com MySQL 8.4) e 20 no frontend, na [CI](.github/workflows/ci.yml) |
 | Eval do componente de IA | [`backend/cmd/eval`](backend/cmd/eval), [`backend/eval/casos.json`](backend/eval/casos.json), relatórios em [docs/eval/](docs/eval/) |
 | Deploy em nuvem gratuita com URL pública | Render + TiDB Cloud: [docs/NUVEM.md](docs/NUVEM.md) |
 | IA responsável (LGPD, segurança, viés, custo) | [docs/IA-RESPONSAVEL.md](docs/IA-RESPONSAVEL.md), [docs/SEGURANCA.md](docs/SEGURANCA.md) |
